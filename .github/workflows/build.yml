@@ -3,6 +3,8 @@ name: Build Debug APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'apk/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -37,3 +39,15 @@ jobs:
           name: octom3e-debug-apk
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+
+      # 同步把 APK 放进仓库，便于直接下载安装；[skip ci] + paths-ignore 防止循环构建
+      - name: Publish APK to repo
+        if: success()
+        run: |
+          mkdir -p apk
+          cp app/build/outputs/apk/debug/app-debug.apk apk/octom3e-debug.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add apk/octom3e-debug.apk
+          git diff --cached --quiet || git commit -m "ci: publish debug APK [skip ci]"
+          git push
