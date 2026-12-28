@@ -52,4 +52,5 @@ jobs:
           git add apk/octom3e-debug.apk
           git diff --cached --quiet || git commit -m "ci: publish debug APK [skip ci]"
           git pull --rebase origin main || true
-          git push origin HEAD:main || { echo "::error::push failed: $(git status --short) / $(git remote get-url origin)"; exit 1; }
+          set -o pipefail
+          git push origin HEAD:main 2>&1 | tee push.out || { echo "::error::push failed: $(tail -c 400 push.out)"; exit 1; }
