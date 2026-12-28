@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  宿主主题只提供 NoActionBar 壳。
+  按 M3E_DESIGN_SPEC.md §1.1 / §7，工程内不得在 ColorTokens.kt 之外出现任何颜色字面量，
+  因此这里不定义 windowBackground / color 资源，全部背景由 Compose 的
+  MaterialTheme.colorScheme.background 绘制。
+-->
+<resources>
+    <style name="Theme.OctoM3E" parent="android:Theme.Material.NoActionBar" />
+</resources>
