@@ -3,6 +3,7 @@ package io.github.miyukiru.octom3e.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
@@ -139,8 +140,9 @@ fun M3ERepoRow(
 }
 
 @Composable
-fun M3ENavigationBar(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun M3ENavigationBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     // §3.2：NavigationBar 顶角 large、底角 0dp（tray aesthetic）
+    // NavigationBarItem 是 RowScope 的扩展函数，因此必须把 RowScope 透传给调用方。
     Surface(
         modifier = modifier,
         shape = MaterialTheme.shapes.navigationTray,
@@ -148,7 +150,7 @@ fun M3ENavigationBar(modifier: Modifier = Modifier, content: @Composable () -> U
     ) {
         NavigationBar(
             containerColor = Color.Transparent,
-            content = { content() }
+            content = content
         )
     }
 }
