@@ -1,5 +1,8 @@
 package io.github.miyukiru.octonya.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -58,7 +62,6 @@ fun OctoNyaApp(vm: MainViewModel) {
             snackbar.showSnackbar(it); vm.clearError()
         }
     }
-    DebugLog.d("OctoNyaApp enter: token=${if (s.token == null) "null" else "present"}, theme=${s.themeId}, scale=${s.scale}")
 
     var crash by remember { mutableStateOf(DebugLog.crashReport()) }
 
@@ -67,15 +70,12 @@ fun OctoNyaApp(vm: MainViewModel) {
         custom = customTokens(s.customPrimary, s.customBackground, s.customSurface, s.customAccent),
         syntax = SyntaxPreset.of(s.syntaxId),
         expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage) {
-
-        DebugLog.d("M3ETheme content: about=${state.showAbout}")
         crash?.let { report ->
             CrashReportDialog(report) { DebugLog.clearCrash(); crash = null }
         }
         if (state.showAbout) AboutDialog(onDismiss = vm::dismissAbout)
 
         if (s.token == null) {
-            DebugLog.d("show LoginScreen")
             LoginScreen(vm = vm, state = state)
             return@M3ETheme
         }
@@ -84,15 +84,18 @@ fun OctoNyaApp(vm: MainViewModel) {
         Box(Modifier.fillMaxSize()) {
             // 内容层：底部留出悬浮栏空间
             Box(Modifier.fillMaxSize().padding(bottom = if (mainTab) 92.dp else 0.dp)) {
-                when (route) {
-                    "home" -> HomeScreen(vm, state, ::nav)
-                    "search" -> SearchScreen(vm, state, ::nav)
-                    "notifications" -> NotificationsScreen(vm, state)
-                    "settings" -> SettingsScreen(vm, state)
-                    "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)
-                    "file" -> FilePreviewScreen(vm, state, ::back)
-                    "diff" -> DiffScreen(vm, state, ::back)
-                    "profile" -> ProfileEditScreen(vm, state, ::back)
+                Crossfade(targetState = route, label = "page",
+                    animationSpec = spring(stiffness = 320f)) { r ->
+                    when (r) {
+                        "home" -> HomeScreen(vm, state, ::nav)
+                        "search" -> SearchScreen(vm, state, ::nav)
+                        "notifications" -> NotificationsScreen(vm, state)
+                        "settings" -> SettingsScreen(vm, state)
+                        "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)
+                        "file" -> FilePreviewScreen(vm, state, ::back)
+                        "diff" -> DiffScreen(vm, state, ::back)
+                        "profile" -> ProfileEditScreen(vm, state, ::back)
+                    }
                 }
             }
             if (route == "home") M3EFab(
@@ -107,8 +110,14 @@ fun OctoNyaApp(vm: MainViewModel) {
                         NavigationBarItem(
                             selected = selected,
                             onClick = { stack.clear(); route = tab.route },
-                            icon = { M3EIcon(tab.glyph, size = M3EIconSize.NAV, active = selected,
-                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
+                            icon = {
+                                val iconScale by animateFloatAsState(if (selected) 1.12f else 1f,
+                                    spring(stiffness = 380f), label = "nav-icon")
+                                M3EIcon(tab.glyph, size = M3EIconSize.NAV, active = selected,
+                                    modifier = Modifier.scale(iconScale),
+                                    tint = if (selected) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                            },
                             label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
                             colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
                     }

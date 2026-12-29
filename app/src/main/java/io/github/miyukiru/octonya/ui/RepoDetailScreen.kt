@@ -34,10 +34,11 @@ import io.github.miyukiru.octonya.ui.components.M3EFeaturedContainer
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import io.github.miyukiru.octonya.ui.components.PageHeader
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
 import io.github.miyukiru.octonya.ui.components.M3ERow
 import io.github.miyukiru.octonya.util.downloadWithMirror
-import io.github.miyukiru.octonya.util.renderMarkdown
+
 
 private val REPO_TABS = listOf("概览", "代码", "提交", "PR", "Releases", "Issues")
 
@@ -52,8 +53,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
         item { Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { vm.closeRepo(); back() }) {
                 M3EIcon(M3EIconGlyph.ARROW_BACK, size = M3EIconSize.NAV) }
-            Text(repo.name, style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground) } }
+            PageHeader(repo.name, repo.fullName) } }
         item {
             M3EFeaturedContainer(Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp)) {
                 Text(repo.fullName, style = MaterialTheme.typography.headlineMedium,
@@ -78,13 +78,9 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
 
         when (tab) {
             0 -> {
-                item { Text("README · Markdown 渲染", style = MaterialTheme.typography.titleLarge,
+                item { Text("README", style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onBackground) }
-                item { Text(
-                    renderMarkdown(state.readme ?: "暂无 README",
-                        MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary,
-                        MaterialTheme.colorScheme.surfaceContainer),
-                    style = MaterialTheme.typography.bodyMedium) }
+                item { MarkdownView(state.readme ?: "暂无 README") }
             }
             1 -> {
                 item { Row(verticalAlignment = Alignment.CenterVertically) {

@@ -30,6 +30,7 @@ import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
+import io.github.miyukiru.octonya.ui.components.PageHeader
 import io.github.miyukiru.octonya.ui.components.M3EPillProgress
 import io.github.miyukiru.octonya.ui.components.M3ERow
 
@@ -37,6 +38,7 @@ import io.github.miyukiru.octonya.ui.components.M3ERow
 fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
     val ctx = LocalContext.current
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { PageHeader("我的主页", "个人资料与仓库概览") }
         item {
             M3EFeaturedContainer(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(20.dp)) {
@@ -62,6 +64,9 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
         }
         item { Text("我的仓库", style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground) }
+        if (state.repos.isEmpty() && !state.loading) item {
+            io.github.miyukiru.octonya.ui.components.M3EEmptyState(
+                M3EIconGlyph.FOLDER, "还没有仓库", "去 GitHub 创建一个吧") }
         if (state.loading) item { M3EPillProgress() }
         items(state.repos, key = { it.id }) { repo ->
             M3ERow(Modifier.fillMaxWidth(), onClick = { vm.openRepo(repo); nav("repo") },

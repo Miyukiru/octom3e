@@ -21,9 +21,9 @@ import io.github.miyukiru.octonya.ui.components.M3EDialog
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
 
 /** 参考 InkMark 的开源声明结构：首次启动展示，设置页可随时查阅。 */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AboutDialog(onDismiss: () -> Unit) {
-    DebugLog.d("AboutDialog compose")
     var page by remember { mutableStateOf(0) }
     val titles = listOf("开源声明", "开发者", "隐私", "致谢")
     M3EDialog(
@@ -31,7 +31,8 @@ fun AboutDialog(onDismiss: () -> Unit) {
         title = { Text("关于 OctoNya", style = MaterialTheme.typography.titleLarge) },
         text = {
             Column {
-                androidx.compose.foundation.layout.Row {
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
                     titles.forEachIndexed { i, t -> M3EChip(t, page == i) { page = i } }
                 }
                 Spacer(Modifier.height(12.dp))

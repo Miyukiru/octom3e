@@ -22,14 +22,14 @@ import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
+import io.github.miyukiru.octonya.ui.components.PageHeader
 import io.github.miyukiru.octonya.ui.components.M3EPillProgress
 import io.github.miyukiru.octonya.ui.components.M3ERow
 
 @Composable
 fun SearchScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Text("搜索仓库", style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground)
+        PageHeader("搜索仓库", "按关键词或 owner/name 查找")
         M3EField(value = state.searchQuery, onValueChange = vm::onSearchQueryChange,
             placeholder = "owner/name 或关键词", modifier = Modifier.fillMaxWidth(),
             leadingGlyph = M3EIconGlyph.SEARCH)

@@ -15,7 +15,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.miyukiru.octonya.debug.DebugLog
 import io.github.miyukiru.octonya.theme.LocalM3EIconFont
 
 enum class M3EIconGlyph(val codepoint: Int) {
@@ -41,9 +40,7 @@ fun M3EIcon(glyph: M3EIconGlyph, modifier: Modifier = Modifier,
             tint: Color = MaterialTheme.colorScheme.onSurface) {
     val a by animateFloatAsState(if (active) 1f else 0.82f,
         spring(stiffness = 300f), label = "m3e-icon-active")
-    val fontId = LocalM3EIconFont.current
-    DebugLog.d("M3EIcon compose: glyph=${glyph.name} font=$fontId")
-    val family = FontFamily(Font(resId = fontId))
+    val family = FontFamily(Font(resId = LocalM3EIconFont.current))
     Text(text = Char(glyph.codepoint).toString(), modifier = modifier.alpha(a), color = tint,
         fontFamily = family, fontSize = with(LocalDensity.current) { size.dp.toSp() },
         textAlign = TextAlign.Center, maxLines = 1)

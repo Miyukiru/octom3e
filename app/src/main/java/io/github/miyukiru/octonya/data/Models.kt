@@ -45,10 +45,10 @@ data class Release(val id: Long = 0, @SerializedName("tag_name") val tagName: St
                    val assets: List<Asset> = emptyList())
 data class Asset(val id: Long = 0, val name: String = "", val size: Long = 0,
                  @SerializedName("browser_download_url") val browserDownloadUrl: String = "")
-data class Notification(val id: String = "", val unread: Boolean = true,
-                        val reason: String = "", @SerializedName("updated_at") val updatedAt: String = "",
+data class Notification(val id: String? = null, val unread: Boolean = true,
+                        val reason: String? = null, @SerializedName("updated_at") val updatedAt: String? = null,
                         val subject: Subject = Subject(), val repository: Repo = Repo())
-data class Subject(val title: String = "", val url: String = "", val type: String = "")
+data class Subject(val title: String? = null, val url: String? = null, val type: String? = null)
 data class DiffFile(val filename: String = "", val status: String = "", val additions: Int = 0,
                     val deletions: Int = 0, val patch: String? = null)
 data class DeviceCode(val device_code: String = "", val user_code: String = "",

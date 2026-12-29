@@ -33,11 +33,11 @@ import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
+import io.github.miyukiru.octonya.ui.components.PageHeader
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
 
 @Composable
 fun LoginScreen(vm: MainViewModel, state: UiState) {
-    DebugLog.d("LoginScreen compose")
     val ctx = LocalContext.current
     var mode by remember { mutableStateOf(0) }
     var token by remember { mutableStateOf("") }
@@ -51,16 +51,12 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
             Column(Modifier.padding(24.dp)) {
                 M3EIcon(M3EIconGlyph.ACCOUNT_CIRCLE, size = M3EIconSize.HERO,
                     tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(12.dp))
-                Text("OctoNya", style = MaterialTheme.typography.headlineLarge,
-                    color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.height(8.dp))
-                Text("Material 3 Expressive · GitHub 客户端",
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+                Spacer(Modifier.height(16.dp))
+                PageHeader("OctoNya", "Material 3 Expressive · GitHub 客户端")
             }
         }
         Spacer(Modifier.height(24.dp))
-        androidx.compose.foundation.layout.Row {
+        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             M3EChip("令牌登录", mode == 0) { mode = 0 }
             M3EChip("设备码登录", mode == 1) { mode = 1 }
         }

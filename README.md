@@ -73,3 +73,12 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 崩溃报告显示 `ArrayIndexOutOfBoundsException: length=18; index=37` at `Color.getColorSpace-impl` ← `Color.copy` ← `customTokens`。
 原因：`Color(ULong)` 接收的是 Compose **内部 64 位编码**（含 colorSpace 索引），把 `#RRGGBB` 直接塞进去会得到非法编码，`copy(alpha=)` 读取色彩空间时数组越界。
 修复：令牌文件全部改用 `Color(color: Int)` 的 ARGB 构造（`0xAARRGGBB.toInt()`），`customTokens` 的字符串解析同步改为 Int 并保留兜底；语法高亮 4 套配色一并修正。
+
+### 第二轮实测修复（OPPO / Android 11）
+
+- **设置页点击闪退**：`painterResource(R.mipmap.ic_launcher_N)` 在 `mipmap-anydpi-v26` 下拿到 adaptive-icon XML，Compose 的 `painterResource` 不支持该类型并抛 `IllegalArgumentException`。改为专用的 `drawable-nodpi/ic_launcher_preview_N.png` 纯位图。
+- **点击通知闪退**：Gson 经 Unsafe 构造 Kotlin data class，非空 String 字段实际可能为 null；`Subject.url` 为 null 时调用 `.replace` 触发 NPE。字段改为可空并在使用处 `orEmpty()`，同时重写通知 URL 映射与空值兜底。
+- **日志刷屏 / 动画卡顿**：去掉组合期每帧写文件的调试打点（动画每帧重组会同步 IO），只保留启动关键检查点。
+- **UI 与动画**：新增 `SectionCard` / `PageHeader` / `M3EEmptyState` 统一分组与页面层级；按钮按压弹簧缩放、选中 chip 弹性放大、列表项渐显上移、页面切换 `Crossfade(spring)`、导航图标弹性缩放；`M3EChip` / `M3EPillButton` 不再强制 `uppercase()`，中英混排更整齐。
+- **README 渲染**：改为结构化块解析（`parseMarkdown` + `MarkdownView`），标题/列表/引用/代码块分别排版，代码块独立铺底并用等宽语法高亮，链接只显示文字不再把 URL 拼进正文。
+- **头像与网页登录**：GitHub REST API 不提供头像上传接口，应用内无法修改头像；跳浏览器打开 `github.com/settings/profile` 需要**单独在浏览器登录 GitHub 网页账号**，App 的访问令牌不会同步到浏览器。设置页文案已明确说明。应用内登录仍支持 PAT 与 OAuth Device Flow 两种方式。
