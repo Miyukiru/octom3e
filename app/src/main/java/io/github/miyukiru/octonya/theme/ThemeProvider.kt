@@ -1,7 +1,11 @@
 package io.github.miyukiru.octonya.theme
 
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +21,7 @@ import androidx.compose.ui.unit.Density
 import coil.compose.AsyncImage
 import io.github.miyukiru.octonya.R
 import io.github.miyukiru.octonya.debug.DebugLog
+import io.github.miyukiru.octonya.ui.shell.PageMotion
 
 val LocalM3EColors = compositionLocalOf<M3EColorTokens> { error("No M3E colors provided") }
 val LocalM3EIconFont = compositionLocalOf<Int> { error("No M3E icon font provided") }
@@ -39,8 +44,15 @@ fun M3ETheme(
     light: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    Crossfade(targetState = ThemeKey(preset, custom, syntax, expressive, scale, backgroundImage, light),
-        label = "m3e-theme", animationSpec = spring(stiffness = 300f)) { key ->
+    AnimatedContent(
+        targetState = ThemeKey(preset, custom, syntax, expressive, scale, backgroundImage, light),
+        label = "m3e-theme",
+        transitionSpec = {
+            (fadeIn(animationSpec = PageMotion.fade) +
+                scaleIn(initialScale = 0.99f, animationSpec = PageMotion.soft))
+                .togetherWith(fadeOut(animationSpec = PageMotion.fade) +
+                    scaleOut(targetScale = 1.01f, animationSpec = PageMotion.soft))
+        }) { key ->
         val p = key.preset; val c = key.custom
         val colors = if (p == ThemePreset.CUSTOM) c else p.tokens
         val syntax = key.syntax

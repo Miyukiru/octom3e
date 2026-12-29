@@ -4,8 +4,18 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.using
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -37,8 +47,10 @@ import io.github.miyukiru.octonya.ui.components.M3ESnackbar
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.ShellButton
 import io.github.miyukiru.octonya.ui.shell.ShellDock
+import io.github.miyukiru.octonya.ui.shell.PageMotion
 import io.github.miyukiru.octonya.ui.shell.ShellDockItem
 
+private data class PageKey(val route: String, val direction: Int)
 private data class Tab(val route: String, val label: String, val glyph: M3EIconGlyph)
 private val TABS = listOf(
     Tab("home", "我的", M3EIconGlyph.HOME), Tab("search", "搜索", M3EIconGlyph.SEARCH),
@@ -51,10 +63,13 @@ fun OctoNyaApp(vm: MainViewModel) {
     val ctx = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var route by remember { mutableStateOf("home") }
+    // 导航方向：1=前进（新页从右滑入）、-1=返回（旧页向右退出）、0=同级切换（纯淡入）
+    var direction by remember { mutableStateOf(0) }
     val stack = remember { mutableListOf<String>() }
 
-    fun nav(to: String) { if (route != to) { stack.add(route); route = to } }
+    fun nav(to: String) { if (route != to) { stack.add(route); direction = 1; route = to } }
     fun back() {
+        direction = -1
         route = stack.removeLastOrNull() ?: "home"
     }
 
@@ -74,7 +89,7 @@ fun OctoNyaApp(vm: MainViewModel) {
             crash != null -> { DebugLog.clearCrash(); crash = null }
             state.showAbout -> vm.dismissAbout()
             stack.isNotEmpty() -> back()
-            route != "home" -> { stack.clear(); route = "home" }
+            route != "home" -> { stack.clear(); direction = -1; route = "home" }
             else -> showExit = true
         }
     }
@@ -86,7 +101,17 @@ fun OctoNyaApp(vm: MainViewModel) {
         expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage,
         light = s.lightMode) {
         // ── 内容层（必须先绘制）──
-        if (s.token == null) {
+        // 登录 -> 主界面也是一次转场：淡入 + 轻微上移 + 缩放，不再硬切
+        AnimatedContent(targetState = s.token == null, label = "auth-root",
+            transitionSpec = {
+                (fadeIn(animationSpec = PageMotion.fade) +
+                    slideInVertically(animationSpec = PageMotion.offset,
+                        initialOffsetY = { h -> h / 10 }) +
+                    scaleIn(initialScale = 0.985f, animationSpec = PageMotion.soft))
+                    .togetherWith(fadeOut(animationSpec = PageMotion.fade) +
+                        scaleOut(targetScale = 1.01f, animationSpec = PageMotion.soft))
+            }) { loggedOut ->
+        if (loggedOut) {
             LoginScreen(vm = vm, state = state)
         } else {
             val mainTab = TABS.any { it.route == route }
@@ -94,9 +119,28 @@ fun OctoNyaApp(vm: MainViewModel) {
 
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().padding(bottom = if (mainTab && !fullScreen) 76.dp else 0.dp)) {
-                    Crossfade(targetState = route, label = "page",
-                        animationSpec = spring(stiffness = 320f)) { r ->
-                        when (r) {
+                    AnimatedContent(
+                        targetState = PageKey(route, direction),
+                        label = "page",
+                        transitionSpec = {
+                            val forward = targetState.direction >= 0
+                            val level = targetState.direction == 0
+                            val enterOffset: (Int) -> Int = { w -> if (level) 0 else if (forward) w / 5 else -w / 5 }
+                            val exitOffset: (Int) -> Int = { w -> if (level) 0 else if (forward) -w / 5 else w / 5 }
+                            (fadeIn(animationSpec = PageMotion.fade) +
+                                slideInHorizontally(animationSpec = PageMotion.offset,
+                                    initialOffsetX = enterOffset) +
+                                scaleIn(initialScale = if (level) 1f else 0.985f,
+                                    animationSpec = PageMotion.soft))
+                                .togetherWith(
+                                    fadeOut(animationSpec = PageMotion.fade) +
+                                        slideOutHorizontally(animationSpec = PageMotion.offset,
+                                            targetOffsetX = exitOffset) +
+                                        scaleOut(targetScale = if (level) 1f else 0.995f,
+                                            animationSpec = PageMotion.soft))
+                                .using(SizeTransform(clip = false))
+                        }) { key ->
+                        when (key.route) {
                             "home" -> HomeScreen(vm, state, ::nav)
                             "search" -> SearchScreen(vm, state, ::nav)
                             "notifications" -> NotificationsScreen(vm, state, ::nav)
@@ -117,7 +161,7 @@ fun OctoNyaApp(vm: MainViewModel) {
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { i ->
                         val tab = TABS[i]
                         ShellDockItem(selected = route == tab.route, glyph = tab.glyph,
-                            label = tab.label) { stack.clear(); route = tab.route }
+                            label = tab.label) { stack.clear(); direction = 0; route = tab.route }
                     }
                 }
                 SnackbarHost(snackbar,
@@ -127,6 +171,7 @@ fun OctoNyaApp(vm: MainViewModel) {
             }
         }
 
+        }
         // ── 覆盖层（最后绘制，z 顺序最高）──
         // Compose 中后调用的兄弟节点绘制在上层；弹层曾放在内容层之前，
         // 导致登录页/设置页内容盖在声明弹层之上，看起来像「背景透明、文字重叠」。

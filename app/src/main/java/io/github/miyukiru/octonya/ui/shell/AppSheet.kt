@@ -1,7 +1,6 @@
 package io.github.miyukiru.octonya.ui.shell
 
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +37,7 @@ import io.github.miyukiru.octonya.theme.full
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import io.github.miyukiru.octonya.ui.shell.PageMotion
 
 /**
  * 底部弹出面板：带把手、标题、分页标签、可滚动内容、底部操作区。
@@ -57,7 +57,7 @@ fun AppSheet(
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val p by animateFloatAsState(if (shown) 1f else 0f,
-        spring(stiffness = 300f), label = "sheet")
+        PageMotion.soft, label = "sheet")
     Box(Modifier.fillMaxSize()
         .background(Color.Black.copy(alpha = 0.62f * p))
         .clickable(onClick = onDismiss),
@@ -66,7 +66,11 @@ fun AppSheet(
             // 弹层本身必须完全不透明：只做位移入场，不对整体套 alpha，
             // 否则动画期间/重组时底层页面文字会透上来重叠，声明内容看不清。
             modifier = Modifier.fillMaxWidth()
-                .graphicsLayer { translationY = (1f - p) * 500f }
+                .graphicsLayer {
+                    translationY = (1f - p) * 500f
+                    scaleX = 0.97f + 0.03f * p
+                    scaleY = 0.97f + 0.03f * p
+                }
                 .background(MaterialTheme.colorScheme.surface.copy(alpha = 1f))
                 .clickable { /* 消费点击，避免穿透到遮罩导致误关 */ }
                 .heightIn(max = 620.dp),

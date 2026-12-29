@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,7 +89,7 @@ fun ShellIconButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f,
-        spring(stiffness = 420f), label = "icon-btn")
+        PageMotion.tactile, label = "icon-btn")
     Surface(onClick = onClick, modifier = modifier.size(36.dp).scale(scale),
         shape = CircleShape, color = container, interactionSource = interaction) {
         Box(contentAlignment = Alignment.Center) {
@@ -184,10 +185,25 @@ fun ShellDock(
         shape = MaterialTheme.shapes.full,
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
         shadowElevation = 8.dp, tonalElevation = 0.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceEvenly) {
-            for (i in 0 until count) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content(i) }
+        Box {
+            // 选中指示是唯一一个胶囊，靠 spring 平移到目标槽位，不再是每格硬切背景
+            val slots = count.coerceAtLeast(1)
+            val frac by animateFloatAsState(
+                targetValue = selected.toFloat(),
+                PageMotion.tactile, label = "dock-indicator")
+            Box(Modifier.fillMaxWidth().height(56.dp)) {
+                Box(Modifier.width(248.dp / slots)
+                    .height(44.dp)
+                    .graphicsLayer { translationX = frac * (248.dp.toPx() / slots) }
+                    .clip(MaterialTheme.shapes.full)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.20f))
+                    .align(Alignment.CenterStart))
+            }
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly) {
+                for (i in 0 until count) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content(i) }
+                }
             }
         }
     }
@@ -196,9 +212,8 @@ fun ShellDock(
 @Composable
 fun ShellDockItem(selected: Boolean, glyph: M3EIconGlyph, label: String, onClick: () -> Unit) {
     val scale by animateFloatAsState(if (selected) 1.1f else 1f,
-        spring(stiffness = 380f), label = "dock")
-    val indicator = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
-    else Color.Transparent
+        PageMotion.tactile, label = "dock")
+    val indicator = Color.Transparent
     Box(Modifier.size(width = 56.dp, height = 44.dp).scale(scale)
         .clip(MaterialTheme.shapes.full).background(indicator)
         .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
@@ -225,7 +240,7 @@ fun ShellButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f,
-        spring(stiffness = 420f), label = "btn")
+        PageMotion.tactile, label = "btn")
     val shape = MaterialTheme.shapes.full
     val m = modifier.scale(scale).height(40.dp)
     val content: @Composable () -> Unit = {
