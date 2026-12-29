@@ -15,7 +15,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.animation.using
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -138,7 +137,7 @@ fun OctoNyaApp(vm: MainViewModel) {
                                             targetOffsetX = exitOffset) +
                                         scaleOut(targetScale = if (level) 1f else 0.995f,
                                             animationSpec = PageMotion.soft))
-                                .using(SizeTransform(clip = false))
+                                .apply { sizeTransform = SizeTransform(clip = false) }
                         }) { key ->
                         when (key.route) {
                             "home" -> HomeScreen(vm, state, ::nav)
