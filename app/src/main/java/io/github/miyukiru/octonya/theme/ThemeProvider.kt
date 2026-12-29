@@ -16,6 +16,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import coil.compose.AsyncImage
 import io.github.miyukiru.octonya.R
+import io.github.miyukiru.octonya.debug.DebugLog
 
 val LocalM3EColors = compositionLocalOf<M3EColorTokens> { error("No M3E colors provided") }
 val LocalM3EIconFont = compositionLocalOf<Int> { error("No M3E icon font provided") }
@@ -37,6 +38,7 @@ fun M3ETheme(
     backgroundImage: String? = null,
     content: @Composable () -> Unit
 ) {
+    DebugLog.d("M3ETheme: preset=$preset expressive=$expressive scale=$scale bg=${backgroundImage != null}")
     Crossfade(targetState = preset to custom, label = "m3e-theme", animationSpec = spring(stiffness = 300f)) { (p, c) ->
         val colors = if (p == ThemePreset.CUSTOM) c else p.tokens
         val iconFont = if (p.roundedIcons) R.font.ms_rounded_var else R.font.ms_outlined_var

@@ -40,6 +40,8 @@ import io.github.miyukiru.octonya.ui.components.M3EChip
 import io.github.miyukiru.octonya.ui.components.M3EField
 import io.github.miyukiru.octonya.ui.components.M3EHeroCard
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
+import io.github.miyukiru.octonya.debug.DebugLog
+import io.github.miyukiru.octonya.util.IconSwitcher
 import io.github.miyukiru.octonya.util.MIRRORS
 import java.io.File
 
@@ -130,7 +132,12 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                                 3 -> R.mipmap.ic_launcher_3; else -> R.mipmap.ic_launcher_4 }),
                             contentDescription = "图标 $i",
                             modifier = Modifier.size(64.dp).clip(M3EShapes.medium))
-                        M3EChip("图标$i", s.iconPreset == i) { vm.setIcon(i) }
+                        M3EChip("图标$i", s.iconPreset == i) {
+                            DebugLog.d("user switch icon -> $i")
+                            runCatching { IconSwitcher.apply(ctx, i) }
+                                .onFailure { DebugLog.e("IconSwitcher.apply failed", it) }
+                            vm.setIcon(i)
+                        }
                     }
                 }
             }

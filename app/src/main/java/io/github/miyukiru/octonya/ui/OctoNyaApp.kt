@@ -32,7 +32,7 @@ import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
-import io.github.miyukiru.octonya.util.IconSwitcher
+import io.github.miyukiru.octonya.debug.DebugLog
 
 private data class Tab(val route: String, val label: String, val glyph: M3EIconGlyph)
 private val TABS = listOf(
@@ -51,8 +51,16 @@ fun OctoNyaApp(vm: MainViewModel) {
     fun nav(to: String) { if (route != to) { stack.add(route); route = to } }
     fun back() { route = stack.removeLastOrNull() ?: "home" }
 
-    LaunchedEffect(s.iconPreset) { runCatching { IconSwitcher.apply(ctx, s.iconPreset) } }
-    LaunchedEffect(state.error) { state.error?.let { snackbar.showSnackbar(it); vm.clearError() } }
+    // 图标别名切换只在设置页由用户主动触发时执行；启动期不再改组件启用状态
+    LaunchedEffect(state.error) {
+        if (s.token != null) state.error?.let {
+            DebugLog.d("ui error: $it")
+            snackbar.showSnackbar(it); vm.clearError()
+        }
+    }
+    DebugLog.d("OctoNyaApp enter: token=${if (s.token == null) "null" else "present"}, theme=${s.themeId}, scale=${s.scale}")
+
+    var crash by remember { mutableStateOf(DebugLog.crashReport()) }
 
     M3ETheme(
         preset = ThemePreset.of(s.themeId),
@@ -60,9 +68,14 @@ fun OctoNyaApp(vm: MainViewModel) {
         syntax = SyntaxPreset.of(s.syntaxId),
         expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage) {
 
+        DebugLog.d("M3ETheme content: about=${state.showAbout}")
+        crash?.let { report ->
+            CrashReportDialog(report) { DebugLog.clearCrash(); crash = null }
+        }
         if (state.showAbout) AboutDialog(onDismiss = vm::dismissAbout)
 
         if (s.token == null) {
+            DebugLog.d("show LoginScreen")
             LoginScreen(vm = vm, state = state)
             return@M3ETheme
         }

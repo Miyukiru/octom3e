@@ -54,3 +54,9 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 4 套图标均为 **adaptive-icon**（`mipmap-anydpi-v26`）：foreground 由原图内切圆裁切后铺满 108dp 画布（四角透明、无白边），background 采样原图边缘深色，桌面启动器只做 mask、不再额外加白色底板并把图案缩小。
 - 低版本沿用同批圆形裁切的 `mipmap-*dpi` PNG。
 - 4 个 activity-alias 的 label 统一为 `@string/app_name`（OctoNya），桌面不再显示中文别名。
+
+## 调试日志与崩溃报告
+
+- 启动检查点写入 Logcat（tag `OctoNya`）与 `filesDir/octonya_debug.log`：Application.onCreate → MainActivity.onCreate → setContent → ViewModel.init → settings 读取 → M3ETheme → LoginScreen。
+- 全局 `Thread.setDefaultUncaughtExceptionHandler` 捕获崩溃，把设备信息、启动检查点与完整堆栈写入 `filesDir/crash_log.txt`；**下次启动自动弹出「上次启动崩溃报告」**，可一键复制或分享，无需 adb。
+- 图标别名切换只在设置页由用户主动触发时执行，启动期不再调用 `setComponentEnabledSetting`。

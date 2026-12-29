@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import io.github.miyukiru.octonya.debug.DebugLog
 import kotlinx.coroutines.launch
 
 data class UiState(
@@ -37,8 +38,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var deviceJob: Job? = null
 
     init {
+        DebugLog.d("MainViewModel.init")
         viewModelScope.launch {
             store.settings.collect { s ->
+                DebugLog.d("settings read: token=${if (s.token == null) "null" else "present"}, theme=${s.themeId}, scale=${s.scale}")
                 TokenCache.token = s.token
                 val fresh = s.token != lastToken
                 lastToken = s.token
