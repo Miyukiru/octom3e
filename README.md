@@ -158,3 +158,9 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 根因一：`Animatable.snapTo` 是 suspend，拖动事件里用 `scope.launch` 异步更新 `pos`，松手时 `onDragEnd` 直接读 `pos.value` 会拿到滞后值；一口气滑到最左槽时尤其明显，判成中间槽位。现改为同步维护 `lastDragPos`，拖动累加与松手吸附判定都用它，不依赖异步结果。
 - 根因二：滑到最左「我的」槽时手指贴近屏幕边缘，部分 ROM 把该次拖动派发为 `onDragCancel` 而非 `onDragEnd`，旧实现在 cancel 里无条件弹回原页面。现在 end / cancel 统一走同一个 `settle()`，按手指离开的位置吸附并切换。
 - 深色玻璃：原先固定 `Color.White` 大 alpha 的顶部渐变、高光弧线与折射光带叠在深色 surface 上，糊成一层灰白雾，浅色则天然通透。现按 `surfaceContainer.luminance()` 分深浅两套参数：深色改为主色微染 + 低不透明度（描边 0.09、高光 0.18、折射 0.07），浅色维持原明亮质感。
+
+### 滑到「我的」仍不跳转：pointerInput 闭包快照（真正根因）
+
+上一版只修了异步位置与 `onDragCancel`，但 `.pointerInput(slots)` 的 key 只有 `slots`，手势闭包会一直持有**首次组合时**的 `selected` 与 `onSelect` 快照。首次组合在 `home`（selected=0），之后点到「设置」时 `pointerInput` 并不会重启，闭包里的 `selected` 永远等于 0。于是从设置滑回「我的」时 `target=0`，`target != selected` 判成 false，只把胶囊动画吸附到 0 槽，却**不调用 `onSelect`**，页面保持在设置——正是「胶囊过去了、页面没过去、还得手动点一下」。
+
+修复：`onSelect` 用 `rememberUpdatedState` 包装，闭包内读到的始终是当前 lambda；`settle()` 改为无条件 `currentOnSelect(target)`（`onSelect` 内部对同值幂等），并自己启动 `pos.animateTo(target)`，不再依赖 `LaunchedEffect(selected)` 的触发时机，也不再用闭包内过期的 `selected` 做相等判定。

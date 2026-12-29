@@ -14,6 +14,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateFloatAsState
@@ -210,6 +211,9 @@ fun ShellDock(
     val pos = remember { Animatable(selected.toFloat()) }
     val stretch = remember { Animatable(1f) }
     var dragging by remember { mutableStateOf(false) }
+    // pointerInput 的 key 只有 slots，不会因 selected/onSelect 变化重启；
+    // 直接引用会让闭包永远持有首次组合时的快照（selected 恒为 0、onSelect 指向旧 lambda）。
+    val currentOnSelect by rememberUpdatedState(onSelect)
     // 同步记录最后一次拖动位置。snapTo 是 suspend 且异步启动，松手时直接读 pos.value
     // 会拿到滞后值（尤其一口气滑到最左「我的」槽）；拖动累加也改用此值，不依赖异步结果。
     var lastDragPos by remember { mutableStateOf(selected.toFloat()) }
@@ -269,18 +273,17 @@ fun ShellDock(
                     val target = lastDragPos.roundToInt().coerceIn(0, slots - 1)
                     dragging = false
                     scope.launch { stretch.animateTo(1f, PageMotion.soft) }
-                    if (target != selected) {
-                        // selected 变化后由 LaunchedEffect 平滑吸附到目标槽
-                        onSelect(target)
-                    } else {
-                        scope.launch { pos.animateTo(target.toFloat(), PageMotion.soft) }
-                    }
+                    // 自己启动吸附动画，不依赖 LaunchedEffect(selected) 是否被触发；
+                    // 无条件切页（onSelect 对同值幂等），彻底绕开「闭包里 selected 是旧值」
+                    // 造成的 target != selected 误判——这正是滑到「我的」不跳转的根因。
+                    scope.launch { pos.animateTo(target.toFloat(), PageMotion.soft) }
+                    currentOnSelect(target)
                 }
                 detectHorizontalDragGestures(
                     onDragStart = { dragging = true; lastDragPos = pos.value },
                     onDragEnd = { settle() },
                     // 滑到最左槽时手指贴近屏幕边缘，部分 ROM 会派发 cancel 而非 end；
-                    // 旧实现在 cancel 里无条件弹回原页，导致「我的」滑过去也不跳转。
+                    // 与 end 走同一个 settle()，按手指位置吸附并切页。
                     onDragCancel = { settle() },
                     onHorizontalDrag = { _, dx ->
                         val next = (lastDragPos + dx / slotPx)
