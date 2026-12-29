@@ -41,7 +41,7 @@ fun SearchScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                         val isLink = q.contains("github.com/", true) ||
                             Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(q)
                         if (isLink) vm.openRepoByUrl(q) { nav("repo") } else vm.search()
-                    }, Modifier.fillMaxWidth())
+                    }, Modifier.fillMaxWidth(), glyph = M3EIconGlyph.SEARCH)
                 }
             }
         }

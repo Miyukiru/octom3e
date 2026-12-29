@@ -39,7 +39,7 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
 
     if (rendered && isMarkdown) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            ShellButton("返回编辑器", { rendered = false })
+            ShellButton("返回代码预览", { rendered = false }, glyph = M3EIconGlyph.ARROW_BACK)
             MarkdownView(text)
         }
         return
@@ -63,7 +63,7 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
         onBack = back,
         actions = {
             if (isMarkdown) {
-                ShellButton("渲染", { rendered = true }, filled = false)
+                ShellButton("渲染", { rendered = true }, filled = false, glyph = M3EIconGlyph.DESCRIPTION)
             }
             ShellIconButton(M3EIconGlyph.CONTENT_COPY) {
                 clip.setText(AnnotatedString(text))

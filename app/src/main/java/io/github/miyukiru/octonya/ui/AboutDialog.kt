@@ -44,7 +44,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
         tabs = TITLES,
         selectedTab = page,
         onTabSelected = { page = it },
-        bottomBar = { ShellButton("我知道了", onDismiss) }) {
+        bottomBar = { ShellButton("我知道了", onDismiss, glyph = M3EIconGlyph.CHECK) }) {
         when (page) {
             0 -> {
                 Headline("开源免费", "Apache License 2.0")
@@ -54,7 +54,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 Bullet("尊重他人劳动成果", "转载、二次开发或分发时请保留原作者署名、版权信息、本声明与原始仓库链接。")
                 Bullet("免责声明", "本软件按「现状」提供，不附带任何明示或默示的担保；因使用或无法使用产生的损失，作者不承担责任。")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ShellButton("复制仓库链接", { clip.setText(AnnotatedString(REPO_URL)) }, filled = false)
+                    ShellButton("复制仓库链接", { clip.setText(AnnotatedString(REPO_URL)) }, filled = false, glyph = M3EIconGlyph.CONTENT_COPY)
                 }
             }
             1 -> {

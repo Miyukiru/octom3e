@@ -71,14 +71,14 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                     M3EIcon(if (visible) M3EIconGlyph.VISIBILITY_OFF else M3EIconGlyph.VISIBILITY,
                         size = M3EIconSize.LABEL) } })
             Spacer(Modifier.height(12.dp))
-            ShellButton(onClick = { vm.login(token) }, label = "登录", modifier = Modifier.fillMaxWidth())
+            ShellButton(onClick = { vm.login(token) }, label = "登录", modifier = Modifier.fillMaxWidth(), glyph = M3EIconGlyph.LOGIN)
         } else {
             M3EField(value = clientId, onValueChange = { clientId = it },
                 placeholder = "OAuth App Client ID", modifier = Modifier.fillMaxWidth(),
                 leadingGlyph = M3EIconGlyph.CODE)
             Spacer(Modifier.height(12.dp))
             ShellButton(onClick = { vm.deviceLogin(clientId) }, label = if (state.devicePending) "等待授权…" else "获取设备码",
-                modifier = Modifier.fillMaxWidth())
+                modifier = Modifier.fillMaxWidth(), glyph = M3EIconGlyph.CODE)
             if (code != null) {
                 Spacer(Modifier.height(16.dp))
                 M3EFeaturedContainer(Modifier.fillMaxWidth()) {
@@ -95,18 +95,18 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                         Spacer(Modifier.height(12.dp))
                         ShellButton(onClick = {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, code.verification_uri.toUri()))
-                        }, label = "打开验证页")
+                        }, label = "打开验证页", glyph = M3EIconGlyph.OPEN_IN_NEW)
                         Spacer(Modifier.height(8.dp))
                         Text("授权完成后会自动登录；每 ${code.interval}s 轮询一次，${code.expires_in / 60} 分钟内有效。",
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                ShellButton(onClick = vm::cancelDevice, label = "取消")
+                ShellButton(onClick = vm::cancelDevice, label = "取消", glyph = M3EIconGlyph.CLOSE)
             }
         }
         Spacer(Modifier.height(16.dp))
-        Text("令牌仅存本机；设备码登录需要在 GitHub 创建 OAuth App 并启用 Device Flow。",
+        Text("令牌仅保存在本机；设备码登录需要在 GitHub 创建 OAuth App 并启用 Device Flow。",
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
         state.error?.let { Spacer(Modifier.height(12.dp)); M3ESnackbar(it) }
     }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -40,7 +40,11 @@ import io.github.miyukiru.octonya.ui.components.M3EChip
 import io.github.miyukiru.octonya.ui.components.M3EField
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.shell.AppSheet
+import io.github.miyukiru.octonya.ui.shell.CapsuleScaleSlider
 import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellIconAction
+import io.github.miyukiru.octonya.ui.shell.SyntaxPreviewPanel
+import io.github.miyukiru.octonya.ui.shell.ThemePreviewPanel
 import io.github.miyukiru.octonya.ui.shell.ShellGroup
 import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
 import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
@@ -77,6 +81,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
         item {
             ShellGroup {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ThemePreviewPanel(Modifier.padding(bottom = 2.dp))
                     Text("主题预设", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     Chips(ThemePreset.entries.map { it.id to it.label }, s.themeId, vm::setTheme)
@@ -85,7 +90,8 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                         M3EField(cb, { cb = it }, "背景 #RRGGBB", Modifier.fillMaxWidth())
                         M3EField(cs, { cs = it }, "表面 #RRGGBB", Modifier.fillMaxWidth())
                         M3EField(ca, { ca = it }, "点缀 #RRGGBB", Modifier.fillMaxWidth())
-                        ShellButton("应用自定义", { vm.setCustom(cp, cb, cs, ca); vm.setTheme("custom") })
+                        ShellButton("应用自定义", { vm.setCustom(cp, cb, cs, ca); vm.setTheme("custom") },
+                            glyph = M3EIconGlyph.PALETTE)
                     }
                 }
                 ShellGroupDivider()
@@ -98,11 +104,17 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                         Text("界面缩放", style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface)
                         Spacer(Modifier.weight(1f))
-                        Text("${(s.scale * 100).toInt()}%",
+                        Text("${(localScale * 100).toInt()}%",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary)
                     }
-                    Slider(value = s.scale, onValueChange = vm::setScale, valueRange = 0.8f..1.3f)
+                    var localScale by remember(s.scale) { mutableStateOf(s.scale) }
+                    CapsuleScaleSlider(
+                        value = localScale,
+                        range = 0.8f..1.3f,
+                        onValueChange = { localScale = it },
+                        onCommit = { vm.setScale(localScale) },
+                        modifier = Modifier.padding(top = 8.dp))
                 }
                 ShellGroupDivider()
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -112,8 +124,10 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShellButton("导入图片", { picker.launch(arrayOf("image/*")) })
-                        ShellButton("清除", { vm.setBackgroundImage(null) }, filled = false)
+                        ShellButton("导入图片", { picker.launch(arrayOf("image/*")) },
+                            glyph = M3EIconGlyph.IMAGE)
+                        ShellButton("清除", { vm.setBackgroundImage(null) }, filled = false,
+                            glyph = M3EIconGlyph.DELETE)
                     }
                 }
             }
@@ -126,6 +140,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                     Text("语法高亮（等宽字体渲染）", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     Chips(SyntaxPreset.entries.map { it.id to it.label }, s.syntaxId, vm::setSyntax)
+                    SyntaxPreviewPanel(Modifier.padding(top = 4.dp))
                 }
                 ShellGroupDivider()
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -135,34 +150,47 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                     if (s.mirrorId == "custom") {
                         M3EField(mirrorCustom, { mirrorCustom = it },
                             "例如 https://ghproxy.net", Modifier.fillMaxWidth())
-                        ShellButton("保存前缀", { vm.setMirrorCustom(mirrorCustom) })
+                        ShellButton("保存前缀", { vm.setMirrorCustom(mirrorCustom) },
+                            glyph = M3EIconGlyph.CHECK)
                     }
                 }
             }
         }
 
-        item { ShellSectionLabel("软件图标") }
+        item { ShellSectionLabel("软件图标", trailing = "点图标直接切换") }
         item {
             ShellGroup {
-                Row(Modifier.fillMaxWidth().padding(16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically) {
                     (1..4).forEach { i ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val selected = s.iconPreset == i
+                        val scale by androidx.compose.animation.core.animateFloatAsState(
+                            if (selected) 1.08f else 1f,
+                            androidx.compose.animation.core.spring(stiffness = 380f), label = "icon-sel")
+                        Surface(
+                            onClick = {
+                                DebugLog.d("user switch icon -> $i")
+                                runCatching { IconSwitcher.apply(ctx, i) }
+                                    .onFailure { DebugLog.e("IconSwitcher.apply failed", it) }
+                                vm.setIcon(i)
+                            },
+                            modifier = Modifier.size(64.dp)
+                                .scale(scale)
+                                .clip(MaterialTheme.shapes.medium)
+                                .then(if (selected) Modifier.background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                    MaterialTheme.shapes.medium) else Modifier),
+                            shape = MaterialTheme.shapes.medium,
+                            color = Color.Transparent) {
                             Image(painter = painterResource(
                                 when (i) {
                                     1 -> R.drawable.ic_launcher_preview_1
                                     2 -> R.drawable.ic_launcher_preview_2
                                     3 -> R.drawable.ic_launcher_preview_3
                                     else -> R.drawable.ic_launcher_preview_4
-                                }), contentDescription = "图标 $i",
-                                modifier = Modifier.size(56.dp).clip(MaterialTheme.shapes.medium))
-                            Spacer(Modifier.size(6.dp))
-                            M3EChip("$i", s.iconPreset == i) {
-                                DebugLog.d("user switch icon -> $i")
-                                runCatching { IconSwitcher.apply(ctx, i) }
-                                    .onFailure { DebugLog.e("IconSwitcher.apply failed", it) }
-                                vm.setIcon(i)
-                            }
+                                }), contentDescription = "软件图标 $i",
+                                modifier = Modifier.fillMaxSize())
                         }
                     }
                 }
@@ -176,17 +204,21 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                     Text("@${state.user?.login ?: "未加载"}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    ShellButton("关于软件 / 开源声明", vm::showAbout, Modifier.fillMaxWidth())
-                    ShellButton("退出登录", { confirmLogout = true }, Modifier.fillMaxWidth(), filled = false)
+                    ShellButton("关于软件 / 开源声明", vm::showAbout, Modifier.fillMaxWidth(),
+                        glyph = M3EIconGlyph.INFO)
+                    ShellButton("退出登录", { confirmLogout = true }, Modifier.fillMaxWidth(),
+                        filled = false, glyph = M3EIconGlyph.LOGOUT)
                 }
             }
         }
     }
     if (confirmLogout) AppSheet(title = "退出登录？", onDismiss = { confirmLogout = false },
         bottomBar = {
-            ShellButton("继续使用", { confirmLogout = false }, filled = false)
+            ShellButton("继续使用", { confirmLogout = false }, filled = false,
+                glyph = M3EIconGlyph.CHECK)
             Spacer(Modifier.size(8.dp))
-            ShellButton("确认退出", { confirmLogout = false; vm.logout() })
+            ShellButton("确认退出", { confirmLogout = false; vm.logout() },
+                glyph = M3EIconGlyph.LOGOUT)
         }) {
         Text("本机保存的访问令牌将被清除，下次启动需重新登录。",
             style = MaterialTheme.typography.bodyMedium,

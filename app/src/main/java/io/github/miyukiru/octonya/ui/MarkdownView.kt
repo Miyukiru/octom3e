@@ -1,10 +1,15 @@
+@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+
 package io.github.miyukiru.octonya.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,10 +26,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.decode.SvgDecoder
+import coil.imageLoader
+import coil.request.ImageRequest
 import io.github.miyukiru.octonya.theme.LocalSyntaxPalette
 import io.github.miyukiru.octonya.theme.full
 import io.github.miyukiru.octonya.util.CodeFont
@@ -88,26 +102,64 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier) {
                 }
                 is MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp)
                     .background(fg.copy(alpha = 0.15f)))
-                is MdBlock.Image -> AsyncImage(model = block.url, contentDescription = block.alt,
-                    modifier = Modifier.fillMaxWidth())
+                is MdBlock.Image -> RemoteImage(block.url, block.alt,
+                    Modifier.fillMaxWidth().height(180.dp))
+                is MdBlock.BadgeRow -> BadgeRow(block)
                 is MdBlock.Table -> MdTable(block)
             }
         }
     }
 }
 
+/** 徽章/远程图片：Coil + SVG 解码，img.shields.io 等 SVG 徽章可直接显示。 */
+@Composable
+private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val loader = remember {
+        ctx.imageLoader.newBuilder().components { add(SvgDecoder.Factory()) }.build()
+    }
+    AsyncImage(
+        model = ImageRequest.Builder(ctx).data(url).crossfade(true).build(),
+        imageLoader = loader,
+        contentDescription = alt,
+        modifier = modifier.wrapContentWidth())
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun BadgeRow(block: MdBlock.BadgeRow) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        block.items.forEach { (alt, url) ->
+            RemoteImage(url, alt, Modifier.height(20.dp))
+        }
+    }
+}
+
 /**
- * 表格：固定列宽 + 外层横向滚动。
- * 之前在 horizontalScroll 的 Column 里用 weight(1f) / fillMaxWidth()，
- * 子项拿到的是无限宽度约束，会出现列宽坍塌、表头与行错位甚至测量异常，这里彻底避开。
+ * 自适应表格：先按每列最长单元格测量出「期望宽度」，再按可用宽度等比放大铺满屏幕；
+ * 超出时才横向滚动。不再用固定 160dp 列宽，也不会在横向滚动里用 weight 导致列宽坍塌。
  */
 @Composable
 private fun MdTable(block: MdBlock.Table) {
     val line = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val headBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
     val cols = block.header.size.coerceAtLeast(1)
-    val colWidth = 160.dp
-    val rowWidth = colWidth * cols
+    val textStyle = MaterialTheme.typography.bodySmall
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+
+    val desired: List<Dp> = remember(block, textStyle, density) {
+        (0 until cols).map { i ->
+            val texts = listOf(block.header.getOrNull(i).orEmpty()) +
+                block.rows.map { it.getOrNull(i).orEmpty() }
+            val maxPx = texts.maxOf { t ->
+                runCatching { measurer.measure(t, textStyle, maxLines = 1).size.width }
+                    .getOrDefault(0)
+            }
+            (with(density) { maxPx.toDp() } + 22.dp).coerceIn(72.dp, 260.dp)
+        }
+    }
 
     fun alignOf(i: Int): TextAlign = when (block.align.getOrNull(i)) {
         1 -> TextAlign.Center
@@ -115,30 +167,42 @@ private fun MdTable(block: MdBlock.Table) {
         else -> TextAlign.Start
     }
 
-    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
-        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface,
-            modifier = Modifier.width(rowWidth)) {
-            Column {
-                Row(Modifier.width(rowWidth).background(headBg)) {
-                    block.header.forEachIndexed { i, cell ->
-                        Text(cell, style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                            fontFamily = CodeFont, textAlign = alignOf(i),
-                            maxLines = 2,
-                            modifier = Modifier.width(colWidth).padding(10.dp))
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val available = maxWidth
+        var desiredTotal = 0.dp
+        desired.forEach { desiredTotal += it }
+        val factor = if (desiredTotal > 0.dp && desiredTotal < available)
+            available / desiredTotal else 1f
+        val widths = desired.map { it * factor }
+        var total = 0.dp
+        widths.forEach { total += it }
+
+        Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+            Surface(shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surface,
+                modifier = Modifier.width(total)) {
+                Column {
+                    Row(Modifier.width(total).background(headBg)) {
+                        block.header.forEachIndexed { i, cell ->
+                            Text(cell, style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontFamily = CodeFont, textAlign = alignOf(i),
+                                maxLines = 2,
+                                modifier = Modifier.width(widths[i]).padding(10.dp))
+                        }
                     }
-                }
-                block.rows.forEachIndexed { ri, row ->
-                    Box(Modifier.width(rowWidth).height(1.dp).background(line))
-                    Row(Modifier.width(rowWidth)
-                        .background(if (ri % 2 == 0) MaterialTheme.colorScheme.surface
-                        else MaterialTheme.colorScheme.surfaceContainer)) {
-                        for (i in 0 until cols) {
-                            Text(row.getOrNull(i).orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                textAlign = alignOf(i), maxLines = 4,
-                                modifier = Modifier.width(colWidth).padding(10.dp))
+                    block.rows.forEachIndexed { ri, row ->
+                        Box(Modifier.width(total).height(1.dp).background(line))
+                        Row(Modifier.width(total)
+                            .background(if (ri % 2 == 0) MaterialTheme.colorScheme.surface
+                            else MaterialTheme.colorScheme.surfaceContainer)) {
+                            for (i in 0 until cols) {
+                                Text(row.getOrNull(i).orEmpty(),
+                                    style = textStyle,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    textAlign = alignOf(i), maxLines = 6,
+                                    modifier = Modifier.width(widths[i]).padding(10.dp))
+                            }
                         }
                     }
                 }

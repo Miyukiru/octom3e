@@ -89,9 +89,9 @@ fun OctoNyaApp(vm: MainViewModel) {
         if (state.showAbout) AboutDialog(onDismiss = vm::dismissAbout)
         if (showExit) AppSheet(title = "退出 OctoNya？", onDismiss = { showExit = false },
             bottomBar = {
-                ShellButton("继续使用", { showExit = false }, filled = false)
+                ShellButton("继续使用", { showExit = false }, filled = false, glyph = M3EIconGlyph.CHECK)
                 Spacer(Modifier.size(8.dp))
-                ShellButton("确认退出", { ctx.findActivity()?.finish() })
+                ShellButton("确认退出", { ctx.findActivity()?.finish() }, glyph = M3EIconGlyph.EXIT_TO_APP)
             }) {
             Text("检测到返回手势，已为你拦截，避免误滑退出。",
                 style = MaterialTheme.typography.bodyMedium,

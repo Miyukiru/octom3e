@@ -35,7 +35,8 @@ fun StarredScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back
         }
         item {
             ShellButton("刷新收藏列表", { vm.loadStarred() },
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                glyph = M3EIconGlyph.REFRESH)
         }
         item { ShellSectionLabel("按收藏时间", trailing = if (state.starLoading) "加载中" else "") }
         if (state.starredRepos.isEmpty() && !state.starLoading) item {

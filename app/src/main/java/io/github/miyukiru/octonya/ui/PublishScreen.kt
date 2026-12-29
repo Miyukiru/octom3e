@@ -77,8 +77,8 @@ fun PublishScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
         item { ShellSectionLabel("选择文件", trailing = "${picked.size} 个") }
         item {
             Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ShellButton("选择文件", { picker.launch(arrayOf("*/*")) })
-                ShellButton("清空", { picked = emptyList() }, filled = false)
+                ShellButton("选择文件", { picker.launch(arrayOf("*/*")) }, glyph = M3EIconGlyph.ATTACH_FILE)
+                ShellButton("清空", { picked = emptyList() }, filled = false, glyph = M3EIconGlyph.DELETE)
             }
         }
         item {
@@ -98,7 +98,7 @@ fun PublishScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
         item {
             ShellButton("创建仓库并上传", {
                 vm.publishProject(name, desc, privateRepo, picked)
-            }, Modifier.padding(horizontal = 16.dp).fillMaxWidth())
+            }, Modifier.padding(horizontal = 16.dp).fillMaxWidth(), glyph = M3EIconGlyph.UPLOAD)
         }
         item {
             Text("通过 GitHub Contents API 逐文件提交，非完整 git push；单次适合少量文本文件，"

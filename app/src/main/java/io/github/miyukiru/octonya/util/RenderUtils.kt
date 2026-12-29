@@ -21,9 +21,25 @@ sealed class MdBlock {
     data class Quote(val text: String) : MdBlock()
     data object Rule : MdBlock()
     data class Image(val alt: String, val url: String) : MdBlock()
+    /** 一行里的多个徽章图片（README 常见 <img src="...badge..."> 或 ![alt](badge)）。 */
+    data class BadgeRow(val items: List<Pair<String, String>>) : MdBlock()
     data class Table(val header: List<String>, val rows: List<List<String>>,
                      val align: List<Int>) : MdBlock()
 }
+
+/** 从一行里抽出所有 <img> 的 (alt, src)，用于徽章行。 */
+private fun htmlImages(line: String): List<Pair<String, String>> =
+    Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(line).mapNotNull { tag ->
+        val t = tag.value
+        val src = Regex("""src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1)
+        val alt = Regex("""alt\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1).orEmpty()
+        src?.let { alt to it }
+    }.toList()
+
+/** 去掉常见的无语义 HTML 包裹标签，避免 README 里直接显示 <p align="center"> 源码。 */
+private fun stripHtml(s: String): String = s
+    .replace(Regex("""</?(?:p|div|span|a|center|b|i|em|strong|br|h[1-6])\b[^>]*>""", RegexOption.IGNORE_CASE), "")
+    .trim()
 
 fun parseMarkdown(src: String): List<MdBlock> {
     val out = mutableListOf<MdBlock>()
@@ -79,9 +95,23 @@ fun parseMarkdown(src: String): List<MdBlock> {
             ol.groupValues[1].toIntOrNull() ?: 1); idx++; continue }
         val q = Regex("^\\s*>\\s?(.*)$").find(line)
         if (q != null) { flush(); out += MdBlock.Quote(q.groupValues[1]); idx++; continue }
+        // 徽章：一行里出现 <img> 或多个 ![](...) 时单独成行，横向排列
+        val htmlImgs = htmlImages(line)
+        if (htmlImgs.isNotEmpty()) {
+            flush()
+            out += MdBlock.BadgeRow(htmlImgs)
+            val rest = stripHtml(Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE).replace(line, ""))
+            if (rest.isNotBlank()) paragraph += rest
+            idx++; continue
+        }
+        val mdImgs = Regex("""!\[([^]]*)]\(([^)]+)\)""").findAll(line).toList()
+        if (mdImgs.size > 1) {
+            flush(); out += MdBlock.BadgeRow(mdImgs.map { it.groupValues[1] to it.groupValues[2] })
+            idx++; continue
+        }
         val img = Regex("^!\\[([^]]*)]\\(([^)]+)\\)$").find(line.trim())
         if (img != null) { flush(); out += MdBlock.Image(img.groupValues[1], img.groupValues[2]); idx++; continue }
-        paragraph += line.trim()
+        paragraph += stripHtml(line.trim()).takeIf { it.isNotBlank() } ?: ""
         idx++
     }
     flush()

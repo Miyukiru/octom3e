@@ -57,7 +57,7 @@ fun ProfileEditScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
                         vm.updateProfile(mapOf("name" to name, "bio" to bio,
                             "company" to company, "location" to location,
                             "blog" to blog, "twitter_username" to twitter))
-                    }, Modifier.fillMaxWidth())
+                    }, Modifier.fillMaxWidth(), glyph = M3EIconGlyph.CHECK)
                 }
             }
         }
@@ -74,7 +74,7 @@ fun ProfileEditScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
                     ShellButton("在浏览器打开（需网页登录）", {
                         ctx.startActivity(Intent(Intent.ACTION_VIEW,
                             "https://github.com/settings/profile".toUri()))
-                    })
+                    }, glyph = M3EIconGlyph.OPEN_IN_NEW)
                 }
             }
         }

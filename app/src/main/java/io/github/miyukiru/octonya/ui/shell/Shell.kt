@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -212,29 +213,49 @@ fun ShellDockItem(selected: Boolean, glyph: M3EIconGlyph, label: String, onClick
     }
 }
 
-/** 主按钮：固定 40dp 高，按压弹簧，次级为描边。 */
+/** 主按钮：固定 40dp 高，按压弹簧，支持矢量前导图标。 */
 @Composable
-fun ShellButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
-                filled: Boolean = true) {
+fun ShellButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    filled: Boolean = true,
+    glyph: M3EIconGlyph? = null
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f,
         spring(stiffness = 420f), label = "btn")
     val shape = MaterialTheme.shapes.full
     val m = modifier.scale(scale).height(40.dp)
-    if (filled) {
-        Surface(onClick = onClick, modifier = m, shape = shape,
-            color = MaterialTheme.colorScheme.primary, interactionSource = interaction) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(label, style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimary) }
-        }
-    } else {
-        Surface(onClick = onClick, modifier = m.border(1.dp, Hairline, shape),
-            shape = shape, color = Color.Transparent, interactionSource = interaction) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(label, style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface) }
+    val content: @Composable () -> Unit = {
+        Box(contentAlignment = Alignment.Center) {
+            Row(verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center) {
+                if (glyph != null) {
+                    M3EIcon(glyph, size = M3EIconSize.INLINE,
+                        tint = if (filled) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.primary)
+                    if (label.isNotEmpty()) Spacer(Modifier.width(6.dp))
+                }
+                if (label.isNotEmpty()) Text(label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (filled) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
+    if (filled) {
+        Surface(onClick = onClick, modifier = m, shape = shape,
+            color = MaterialTheme.colorScheme.primary, interactionSource = interaction) { content() }
+    } else {
+        Surface(onClick = onClick, modifier = m.border(1.dp, Hairline, shape),
+            shape = shape, color = Color.Transparent, interactionSource = interaction) { content() }
+    }
 }
+
+/** 纯图标按钮（胶囊形，矢量图标，无文字）。 */
+@Composable
+fun ShellIconAction(glyph: M3EIconGlyph, onClick: () -> Unit, modifier: Modifier = Modifier,
+                    filled: Boolean = false) =
+    ShellButton("", onClick, modifier.widthIn(min = 56.dp), filled, glyph)

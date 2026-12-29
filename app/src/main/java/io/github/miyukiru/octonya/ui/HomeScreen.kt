@@ -74,9 +74,9 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                 ShellGroupDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ShellButton("管理主页", { nav("profile") }, Modifier.weight(1f))
+                    ShellButton("管理主页", { nav("profile") }, Modifier.weight(1f), glyph = M3EIconGlyph.PERSON)
                     ShellButton("我的收藏", { vm.loadStarred(); nav("starred") },
-                        Modifier.weight(1f), filled = false)
+                        Modifier.weight(1f), filled = false, glyph = M3EIconGlyph.STAR)
                 }
             }
         }

@@ -55,17 +55,21 @@ fun AppSheet(
     val p by animateFloatAsState(if (shown) 1f else 0f,
         spring(stiffness = 300f), label = "sheet")
     Box(Modifier.fillMaxSize()
-        .background(Color.Black.copy(alpha = 0.55f * p))
+        .background(Color.Black.copy(alpha = 0.62f * p))
         .clickable(onClick = onDismiss),
         contentAlignment = Alignment.BottomCenter) {
         Surface(
+            // 弹层本身必须完全不透明：只做位移入场，不对整体套 alpha，
+            // 否则动画期间/重组时底层页面文字会透上来重叠，声明内容看不清。
             modifier = Modifier.fillMaxWidth()
-                .graphicsLayer { translationY = (1f - p) * 500f; alpha = p }
+                .graphicsLayer { translationY = (1f - p) * 500f }
+                .background(MaterialTheme.colorScheme.surface)
                 .clickable(enabled = false, onClick = {})
                 .heightIn(max = 620.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(
                 topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
-            color = MaterialTheme.colorScheme.surface) {
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 1f),
+            shadowElevation = 0.dp, tonalElevation = 0.dp) {
             Column {
                 // 把手
                 Box(Modifier.size(width = 36.dp, height = 4.dp)

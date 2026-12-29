@@ -98,10 +98,10 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                     ShellButton("源码包", {
                         downloadWithMirror(ctx, state.settings,
                             "https://github.com/${repo.fullName}/archive/refs/heads/${repo.defaultBranch}.zip")
-                    }, Modifier.weight(1f))
-                    ShellButton("分享", ::shareRepo, Modifier.weight(1f), filled = false)
+                    }, Modifier.weight(1f), glyph = M3EIconGlyph.DOWNLOAD)
+                    ShellButton("分享", ::shareRepo, Modifier.weight(1f), filled = false, glyph = M3EIconGlyph.SHARE)
                     ShellButton(if (starred) "已收藏" else "Star", { vm.toggleStar(repo) },
-                        Modifier.weight(1f), filled = !starred)
+                        Modifier.weight(1f), filled = !starred, glyph = M3EIconGlyph.STAR)
                 }
             }
         }
@@ -128,7 +128,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                 item { ShellSectionLabel("代码", trailing = "/${state.treePath}") }
                 if (state.treePath.isNotEmpty()) item {
                     ShellButton("上一级", { vm.openTreePath(state.treePath.substringBeforeLast('/', "")) },
-                        Modifier.padding(horizontal = 16.dp))
+                        Modifier.padding(horizontal = 16.dp), glyph = M3EIconGlyph.ARROW_BACK)
                 }
                 val prefix = if (state.treePath.isEmpty()) "" else "${state.treePath}/"
                 val children = state.tree.mapNotNull { item ->
@@ -193,15 +193,15 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                             r.assets.forEach { a ->
                                 ShellButton("下载 ${a.name}", {
                                     downloadWithMirror(ctx, state.settings, a.browserDownloadUrl)
-                                })
+                                }, glyph = M3EIconGlyph.DOWNLOAD)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 ShellButton("zip 源码", {
                                     downloadWithMirror(ctx, state.settings, r.zipballUrl)
-                                }, filled = false)
+                                }, filled = false, glyph = M3EIconGlyph.ARCHIVE)
                                 ShellButton("tar 源码", {
                                     downloadWithMirror(ctx, state.settings, r.tarballUrl)
-                                }, filled = false)
+                                }, filled = false, glyph = M3EIconGlyph.ARCHIVE)
                             }
                         }
                     }
