@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -39,10 +40,10 @@ fun ThemePreviewPanel(modifier: Modifier = Modifier) {
         shape = MaterialTheme.shapes.medium, color = cs.surfaceContainer.copy(alpha = 0.6f)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Swatch("主色", cs.primary)
-                Swatch("表面", cs.surface)
-                Swatch("容器", cs.surfaceContainer)
-                Swatch("点缀", cs.tertiary)
+                Swatch("主色", cs.primary, Modifier.weight(1f))
+                Swatch("表面", cs.surface, Modifier.weight(1f))
+                Swatch("容器", cs.surfaceContainer, Modifier.weight(1f))
+                Swatch("点缀", cs.tertiary, Modifier.weight(1f))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(32.dp)
@@ -69,9 +70,9 @@ fun ThemePreviewPanel(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Swatch(label: String, color: Color) {
+private fun Swatch(label: String, color: Color, modifier: Modifier = Modifier) {
     Column(horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.weight(1f)) {
+        modifier = modifier) {
         Box(Modifier.fillMaxWidth().height(28.dp)
             .background(color, MaterialTheme.shapes.extraSmall))
         Spacer(Modifier.height(4.dp))

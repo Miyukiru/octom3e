@@ -3,6 +3,7 @@ package io.github.miyukiru.octonya.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -63,6 +66,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
     var ca by remember { mutableStateOf(s.customAccent) }
     var mirrorCustom by remember { mutableStateOf(s.mirrorCustom) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var localScale by remember(s.scale) { mutableStateOf(s.scale) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -108,7 +112,6 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.primary)
                     }
-                    var localScale by remember(s.scale) { mutableStateOf(s.scale) }
                     CapsuleScaleSlider(
                         value = localScale,
                         range = 0.8f..1.3f,
