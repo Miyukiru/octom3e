@@ -8,16 +8,15 @@ Daemon will be stopped at the end of the build
 > Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
-> Task :app:mergeDebugResources
 > Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
+> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
-> Task :app:processDebugManifestForPackage
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
@@ -25,43 +24,24 @@ Daemon will be stopped at the end of the build
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
 > Task :app:mergeDebugJniLibFolders
+> Task :app:processDebugManifestForPackage
 > Task :app:checkDebugDuplicateClasses
+> Task :app:mergeLibDexDebug
 > Task :app:mergeDebugNativeLibs
 > Task :app:processDebugResources
-> Task :app:mergeLibDexDebug
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
 
 > Task :app:stripDebugDebugSymbols
 Unable to strip the following libraries, packaging them as they are: libdatastore_shared_counter.so.
 
-> Task :app:validateSigningDebug
-> Task :app:writeDebugAppMetadata
-> Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeExtDexDebug
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/FilePreviewScreen.kt:68:29 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/FilePreviewScreen.kt:68:56 Type mismatch: inferred type is () -> Unit but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/FilePreviewScreen.kt:71:29 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/FilePreviewScreen.kt:71:52 Type mismatch: inferred type is () -> Unit? but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/HomeScreen.kt:47:37 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/HomeScreen.kt:47:56 Type mismatch: inferred type is () -> Unit but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/HomeScreen.kt:49:37 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/HomeScreen.kt:49:59 Type mismatch: inferred type is () -> Unit but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/HomeScreen.kt:51:37 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/HomeScreen.kt:51:59 Type mismatch: inferred type is () -> Unit but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/NotificationsScreen.kt:35:45 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/NotificationsScreen.kt:35:67 Type mismatch: inferred type is () -> Job but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/RepoDetailScreen.kt:71:37 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/RepoDetailScreen.kt:71:63 Type mismatch: inferred type is () -> Unit but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/RepoDetailScreen.kt:78:37 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/RepoDetailScreen.kt:78:62 Type mismatch: inferred type is () -> Job but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/StarredScreen.kt:34:45 No value passed for parameter 'onClick'
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/StarredScreen.kt:34:67 Type mismatch: inferred type is () -> Job but Color was expected
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/AppSheet.kt:85:66 Unresolved reference: full
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/IdeEditor.kt:85:13 Unresolved reference: Spacer
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/IdeEditor.kt:127:13 Unresolved reference: Spacer
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/Shell.kt:161:26 Type mismatch: inferred type is () -> Unit but ColumnScope.() -> Unit was expected
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798509292449.json
+e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/Shell.kt:61:43 Type mismatch: inferred type is () -> Unit but Modifier was expected
+e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/Shell.kt:61:43 No value passed for parameter 'onClick'
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798509456349.json
 
 FAILURE: Build failed with an exception.
 
