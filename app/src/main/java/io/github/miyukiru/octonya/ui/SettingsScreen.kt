@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package io.github.miyukiru.octonya.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -170,10 +172,11 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
         item { ShellSectionLabel("软件图标", trailing = "点图标直接切换") }
         item {
             ShellGroup {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    (1..4).forEach { i ->
+                // 6 个图标用流式居中排布，一行放不下自动换行，不挤成一排、不显示数字符号
+                FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    (1..6).forEach { i ->
                         val selected = s.iconPreset == i
                         val scale by androidx.compose.animation.core.animateFloatAsState(
                             if (selected) 1.08f else 1f,
@@ -185,7 +188,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                                     .onFailure { DebugLog.e("IconSwitcher.apply failed", it) }
                                 vm.setIcon(i)
                             },
-                            modifier = Modifier.size(64.dp)
+                            modifier = Modifier.size(56.dp)
                                 .scale(scale)
                                 .clip(MaterialTheme.shapes.medium)
                                 .then(if (selected) Modifier.background(
@@ -198,7 +201,9 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                                     1 -> R.drawable.ic_launcher_preview_1
                                     2 -> R.drawable.ic_launcher_preview_2
                                     3 -> R.drawable.ic_launcher_preview_3
-                                    else -> R.drawable.ic_launcher_preview_4
+                                    4 -> R.drawable.ic_launcher_preview_4
+                                    5 -> R.drawable.ic_launcher_preview_5
+                                    else -> R.drawable.ic_launcher_preview_6
                                 }), contentDescription = "软件图标 $i",
                                 modifier = Modifier.fillMaxSize())
                         }

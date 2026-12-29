@@ -20,11 +20,22 @@ sealed class MdBlock {
     data class ListItem(val text: String, val ordered: Boolean, val index: Int) : MdBlock()
     data class Quote(val text: String) : MdBlock()
     data object Rule : MdBlock()
-    data class Image(val alt: String, val url: String) : MdBlock()
+    data class Image(val alt: String, val url: String, val badge: Boolean = false) : MdBlock()
     /** 一行里的多个徽章图片（README 常见 <img src="...badge..."> 或 ![alt](badge)）。 */
     data class BadgeRow(val items: List<Pair<String, String>>) : MdBlock()
     data class Table(val header: List<String>, val rows: List<List<String>>,
                      val align: List<Int>) : MdBlock()
+}
+
+/** 徽章 URL 特征：shields.io / badgen / GitHub Actions badge / codecov 等静态徽章。 */
+private fun isBadgeUrl(u: String): Boolean {
+    val l = u.lowercase()
+    if (l.endsWith(".svg") || l.contains("shields.io") || l.contains("badgen") ||
+        l.contains("badge") || l.contains("travis") || l.contains("codeclimate") ||
+        l.contains("codecov") || l.contains("appveyor") || l.contains("circleci") ||
+        l.contains("forthebadge")) return true
+    return l.contains("github.com/") &&
+        (l.contains("workflows/") || l.contains("actions/") || l.contains("badge"))
 }
 
 /** 从一行里抽出所有 <img> 的 (alt, src)，用于徽章行。 */
@@ -95,18 +106,28 @@ fun parseMarkdown(src: String): List<MdBlock> {
             ol.groupValues[1].toIntOrNull() ?: 1); idx++; continue }
         val q = Regex("^\\s*>\\s?(.*)$").find(line)
         if (q != null) { flush(); out += MdBlock.Quote(q.groupValues[1]); idx++; continue }
-        // 徽章：一行里出现 <img> 或多个 ![](...) 时单独成行，横向排列
+        // 链接包裹图片：[![alt](badge)](link)（GitHub README 最常见写法），
+        // 之前只剥掉内层图片，残留 "](LICENSE)" 之类的方括号尾巴露在正文里。
+        val linkedImgs = Regex("""\[!\[([^]]*)]\(([^)]+)\)]\([^)]+\)""").findAll(line).toList()
+        if (linkedImgs.isNotEmpty()) {
+            val rest = Regex("""\[!\[[^]]*]\([^)]+\)]\([^)]+\)""").replace(line, "").trim()
+            val items = linkedImgs.map { it.groupValues[1] to it.groupValues[2] }
+            flush()
+            val allBadge = items.all { isBadgeUrl(it.second) }
+            if (items.size > 1 || allBadge) out += MdBlock.BadgeRow(items)
+            else out += MdBlock.Image(items[0].first, items[0].second, false)
+            if (rest.isNotBlank()) paragraph += stripHtml(rest)
+            idx++; continue
+        }
+        // HTML <img>：单张非徽章按正文图片，徽章按 20dp 扁平行
         val htmlImgs = htmlImages(line)
         if (htmlImgs.isNotEmpty()) {
             flush()
-            // 单张且非徽章的 <img> 按正文图片渲染（之前一律当 20dp 徽章行，大图被压没）
             val badgeLike = htmlImgs.size > 1 || htmlImgs[0].second.let { u ->
-                u.contains("shields.io") || u.contains("badge") || u.contains("travis-ci") ||
-                u.contains("img.shields") || u.contains("api.codeclimate") ||
-                u.contains("workflows", ignoreCase = true)
+                isBadgeUrl(u) || u.contains("workflows", ignoreCase = true)
             }
             if (badgeLike) out += MdBlock.BadgeRow(htmlImgs)
-            else out += MdBlock.Image(htmlImgs[0].first, htmlImgs[0].second)
+            else out += MdBlock.Image(htmlImgs[0].first, htmlImgs[0].second, false)
             val rest = stripHtml(Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE).replace(line, ""))
             if (rest.isNotBlank()) paragraph += rest
             idx++; continue
@@ -114,8 +135,10 @@ fun parseMarkdown(src: String): List<MdBlock> {
         val mdImgs = Regex("""!\[([^]]*)]\(([^)]+)\)""").findAll(line).toList()
         if (mdImgs.isNotEmpty()) {
             flush()
-            if (mdImgs.size > 1) out += MdBlock.BadgeRow(mdImgs.map { it.groupValues[1] to it.groupValues[2] })
-            else out += MdBlock.Image(mdImgs[0].groupValues[1], mdImgs[0].groupValues[2])
+            val items = mdImgs.map { it.groupValues[1] to it.groupValues[2] }
+            val allBadge = items.all { isBadgeUrl(it.second) }
+            if (items.size > 1 || allBadge) out += MdBlock.BadgeRow(items)
+            else out += MdBlock.Image(items[0].first, items[0].second, false)
             val rest = Regex("""!\[[^]]*]\([^)]+\)""").replace(line, "").trim()
             if (rest.isNotBlank()) paragraph += stripHtml(rest)
             idx++; continue

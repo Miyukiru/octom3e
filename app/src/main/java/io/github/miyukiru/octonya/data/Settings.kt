@@ -27,7 +27,7 @@ data class AppSettings(
     val scale: Float = 1f,
     val syntaxId: String = "one_dark_pro",
     val expressive: Boolean = false,
-    val iconPreset: Int = 4,
+    val iconPreset: Int = 5,
     val mirrorId: String = "direct", val mirrorCustom: String = "",
     val deviceClientId: String = "",
     val aboutShown: Boolean = false,
@@ -62,7 +62,7 @@ class SettingsStore(private val context: Context) {
             customSurface = p[CS] ?: "#181825", customAccent = p[CA] ?: "#94e2d5",
             backgroundImage = p[BG], scale = p[SCALE] ?: 1f,
             syntaxId = p[SYNTAX] ?: "one_dark_pro", expressive = p[EXPRESSIVE] ?: false,
-            iconPreset = p[ICON] ?: 4, mirrorId = p[MIRROR] ?: "direct",
+            iconPreset = p[ICON] ?: 5, mirrorId = p[MIRROR] ?: "direct",
             mirrorCustom = p[MIRROR_CUSTOM] ?: "", deviceClientId = p[CLIENT_ID] ?: "",
             aboutShown = p[ABOUT_SHOWN] ?: false, lightMode = p[LIGHT_MODE] ?: false) }
 

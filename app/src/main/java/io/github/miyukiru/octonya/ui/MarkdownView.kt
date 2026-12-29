@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -104,7 +105,7 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
                 is MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp)
                     .background(fg.copy(alpha = 0.15f)))
                 is MdBlock.Image -> RemoteImage(resolveImageUrl(block.url, imageBase), block.alt,
-                    Modifier.fillMaxWidth())
+                    badge = block.badge)
                 is MdBlock.BadgeRow -> BadgeRow(block, imageBase)
                 is MdBlock.Table -> MdTable(block)
             }
@@ -124,6 +125,8 @@ private fun resolveImageUrl(url: String, base: String): String {
 @Composable
 private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
                         badge: Boolean = false) {
+    // 徽章恢复成以前的 20dp 扁条：SVG 徽章的 intrinsic size 常被解码成 1:1，
+    // 若按 FillWidth 铺满会放大成巨大方块压住正文；故固定高度 + 按比例宽度。
     val ctx = LocalContext.current
     val loader = remember {
         ctx.imageLoader.newBuilder().components { add(SvgDecoder.Factory()) }.build()
@@ -132,10 +135,12 @@ private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
         model = ImageRequest.Builder(ctx).data(url).crossfade(true).build(),
         imageLoader = loader,
         contentDescription = alt,
-        // 不强制 180dp：按图片原比例自适应高度，避免大图被拉伸或裁切
-        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
-        modifier = modifier.then(if (badge) Modifier.height(20.dp)
-            else Modifier.wrapContentHeight()))
+        contentScale = if (badge) androidx.compose.ui.layout.ContentScale.FillHeight
+            else androidx.compose.ui.layout.ContentScale.FillWidth,
+        modifier = modifier.then(if (badge)
+            Modifier.height(20.dp).wrapContentWidth()
+        else Modifier.fillMaxWidth().wrapContentHeight()
+            .heightIn(max = 400.dp)))
 }
 
 @OptIn(ExperimentalLayoutApi::class)

@@ -145,3 +145,10 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 关于声明弹层底部两个按钮合并进一个分组框内的等宽两格，统一矢量图标与文字风格。
 - Releases 下载项（附件 / zip 源码 / tar 源码）由实心胶囊 + 两枚描边椭圆框改为一个分组框内逐行统一列表，风格一致。
 - Markdown 图片：单张 `<img>` 或 `![](...)` 不再一律当 20dp 徽章行；相对路径按 `raw.githubusercontent.com/{owner}/{repo}/{branch}/` 补全，正文图片按原比例自适应高度，SVG 徽章仍走 Coil SVG 解码。
+
+### 徽章尺寸、第 5/6 套图标与液态玻璃 Dock
+
+- **徽章回到 20dp 扁条**：SVG 徽章（shields.io 等）被 Coil 解码后 intrinsic size 接近 1:1，之前按 `FillWidth` 铺满会把 20dp 徽章放大成巨大方块压住 README 正文。现在徽章统一固定 20dp 高 + 按比例宽度（`FillHeight`），正文图片才 `FillWidth` 自适应（限高 400dp）；`[![alt](badge)](link)` 链接包裹图片语法单独解析，不再残留 `](LICENSE)` 之类的方括号尾巴。
+- **新增两套应用图标**（第 5、6 套），默认使用新提供的第一张（第 5 套）：生成 5 档密度圆形 PNG、adaptive-icon 前景/深色背景、设置页预览，Manifest 新增 `.Icon5`/`.Icon6` alias，`IconSwitcher` 覆盖 1..6，设置页图标用居中的 FlowRow 自动换行、直接点图切换、无数字符号。原图四角白边用圆形蒙版抠成透明，adaptive 背景取样边缘深紫而非白色，避免系统遮罩外露白圈。
+- **液态玻璃 Dock**：参考 Glasmio（iOS 27 Liquid Glass 的 Jetpack Compose 复刻）、MeiloX、HyperPods-X 的双风格玻璃面板思路，用 Compose 原生近似实现玻璃材质：半透明渐变基底、顶部高光弧线、底部内阴影、跟随胶囊位置移动的折射光带；滑动胶囊本身带渐变高光与视差折射亮斑，拖动时按速度轻微横向拉伸（≤7%，表面张力感），松手无回弹吸附。形状、对齐、点击与拖动交互保持不变。
+- 说明：Glasmio 要求 API 33+ / JDK 21 / Android SDK 37 / NDK + CMake（AGSL 折射需 API 33），本工程 compileSdk 34、minSdk 26、目标设备 API 30，无法直接接入其 Maven 模块；因此取其视觉与交互原则用原生绘制近似，未引入依赖，也未使用任何受字体许可约束的资源。

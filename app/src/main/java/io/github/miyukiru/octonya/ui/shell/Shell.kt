@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.runtime.LaunchedEffect
@@ -185,10 +190,11 @@ fun ShellGroupDivider() = Box(Modifier.fillMaxWidth().height(1.dp)
     .padding(horizontal = 16.dp).background(Hairline))
 
 /**
- * 居中缩小的悬浮 Dock：248dp 宽、56dp 高，4 个等宽图标槽。
- * 选中态是唯一一枚**可拖动的滑动胶囊**：手指在 Dock 上横向滑动，胶囊跟手移动，
- * 松手吸附到最近槽位并切换页面；点击任意图标槽也能直接切换。
- * 位置由单个 Animatable 连续表达，拖动用 snapTo、点击/吸附用 spring animateTo，绝不跳变。
+ * 居中缩小的悬浮 Dock（液态玻璃版）：248dp 宽、56dp 高，4 个等宽图标槽。
+ * 参考 Glasmio / MeiloX / HyperPods-X 的 iOS 27 Liquid Glass 观感，用 Compose 原生近似：
+ * 半透明玻璃基底 + 顶部高光弧线 + 底部内阴影 + 随胶囊位置移动的折射光带；
+ * 选中胶囊是可拖动的滑动玻璃片，拖动时轻微横向拉伸（表面张力感），松手无回弹吸附。
+ * 形状、对齐、点击与拖动交互保持原状。
  */
 @Composable
 fun ShellDock(
@@ -200,21 +206,49 @@ fun ShellDock(
 ) {
     val slots = count.coerceAtLeast(1)
     val scope = rememberCoroutineScope()
-    // pos 单位 = 槽位序号（可为小数，表示胶囊正处在两槽之间）
     val pos = remember { Animatable(selected.toFloat()) }
+    val stretch = remember { Animatable(1f) }
     var dragging by remember { mutableStateOf(false) }
+    val primary = MaterialTheme.colorScheme.primary
+    val base = MaterialTheme.colorScheme.surfaceContainer
+    val glassTop = Color.White.copy(alpha = 0.24f)
+    val glassMid = base.copy(alpha = 0.52f)
+    val glassBottom = base.copy(alpha = 0.78f)
 
-    // 点击切换 / 外部 selected 变化：平滑滑到目标槽（拖动中不打断跟手）
     LaunchedEffect(selected) {
         if (!dragging) pos.animateTo(selected.toFloat(), PageMotion.soft)
     }
 
     Surface(modifier.width(248.dp).height(56.dp)
-        .border(1.dp, Hairline, MaterialTheme.shapes.full),
+        .border(1.dp, Color.White.copy(alpha = 0.22f), MaterialTheme.shapes.full),
         shape = MaterialTheme.shapes.full,
-        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
+        color = Color.Transparent,
         shadowElevation = 8.dp, tonalElevation = 0.dp) {
         Box(Modifier.fillMaxSize()
+            .clip(MaterialTheme.shapes.full)
+            .background(Brush.verticalGradient(listOf(glassTop, glassMid, glassBottom)))
+            // 顶部高光弧线 + 底部内阴影 + 跟随胶囊移动的折射光带
+            .drawBehind {
+                val r = CornerRadius(size.height / 2f, size.height / 2f)
+                drawRoundRect(
+                    brush = Brush.verticalGradient(listOf(
+                        Color.White.copy(alpha = 0.55f), Color.Transparent)),
+                    cornerRadius = r, style = Stroke(width = 1.2f.dp.toPx()))
+                val slotPx = size.width / slots
+                val cx = (pos.value + 0.5f) * slotPx
+                drawRoundRect(
+                    brush = Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
+                        center = Offset(cx, size.height * 0.12f),
+                        radius = slotPx * 1.35f),
+                    cornerRadius = r)
+                drawLine(
+                    brush = Brush.horizontalGradient(listOf(
+                        Color.Transparent, Color.Black.copy(alpha = 0.14f), Color.Transparent)),
+                    start = Offset(0f, size.height - 1f),
+                    end = Offset(size.width, size.height - 1f),
+                    strokeWidth = 1.5f.dp.toPx())
+            }
             .pointerInput(slots) {
                 val slotPx = 248.dp.toPx() / slots
                 fun nearest() = pos.value.roundToInt().coerceIn(0, slots - 1)
@@ -223,28 +257,53 @@ fun ShellDock(
                     onDragEnd = {
                         val target = nearest()
                         dragging = false
-                        if (target != selected) onSelect(target)  // 由 LaunchedEffect(selected) 平滑吸附
+                        scope.launch { stretch.animateTo(1f, PageMotion.soft) }
+                        if (target != selected) onSelect(target)
                         else scope.launch { pos.animateTo(target.toFloat(), PageMotion.soft) }
                     },
                     onDragCancel = {
                         dragging = false
-                        scope.launch { pos.animateTo(selected.toFloat(), PageMotion.soft) }
+                        scope.launch {
+                            stretch.animateTo(1f, PageMotion.soft)
+                            pos.animateTo(selected.toFloat(), PageMotion.soft)
+                        }
                     },
                     onHorizontalDrag = { _, dx ->
-                        // 跟手：把水平位移换算成槽位增量，snapTo 不走动画
                         val next = (pos.value + dx / slotPx)
                             .coerceIn(0f, (slots - 1).toFloat())
-                        scope.launch { pos.snapTo(next) }
+                        scope.launch {
+                            pos.snapTo(next)
+                            // 表面张力：拖动越快玻璃片越被拉长一点，上限 7%
+                            stretch.snapTo((1f + kotlin.math.abs(dx) / slotPx * 0.55f)
+                                .coerceAtMost(1.07f))
+                        }
                     })
             }) {
-            // 阴影胶囊与每个图标槽共用同一套「248/slots」坐标系：
-            // 宽度 = 一整槽、偏移 = 槽位序号 × 槽宽，垂直居中，
-            // 因此胶囊中心与图标+文字的中心严格重合，不会偏右或错位。保持胶囊，不改方框。
+            // 玻璃胶囊与图标槽共用同一套「248/slots」坐标系，中心严格重合。
             Box(Modifier.width(248.dp / slots).height(44.dp)
                 .align(Alignment.CenterStart)
                 .offset { IntOffset((pos.value * (248.dp.toPx() / slots)).roundToInt(), 0) }
+                .graphicsLayer { scaleX = stretch.value; scaleY = 1f }
                 .clip(MaterialTheme.shapes.full)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)))
+                .background(Brush.verticalGradient(listOf(
+                    Color.White.copy(alpha = 0.30f),
+                    primary.copy(alpha = 0.24f),
+                    primary.copy(alpha = 0.12f))))
+                .drawBehind {
+                    val r = CornerRadius(size.height / 2f, size.height / 2f)
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(listOf(
+                            Color.White.copy(alpha = 0.62f), Color.Transparent)),
+                        cornerRadius = r, style = Stroke(width = 1.1f.dp.toPx()))
+                    // 胶囊内部折射亮斑，随槽间进度轻微视差移动
+                    val frac = pos.value - kotlin.math.floor(pos.value)
+                    drawRoundRect(
+                        brush = Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                            center = Offset(size.width * (0.28f + 0.44f * frac), 0f),
+                            radius = size.width * 0.9f),
+                        cornerRadius = r)
+                })
             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 for (i in 0 until slots) {
                     Box(Modifier.weight(1f).fillMaxSize(),
