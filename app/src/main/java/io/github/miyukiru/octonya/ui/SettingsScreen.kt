@@ -13,6 +13,9 @@ import io.github.miyukiru.octonya.data.Account
 import io.github.miyukiru.octonya.ui.components.M3EField
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -58,7 +61,7 @@ import io.github.miyukiru.octonya.ui.shell.SyntaxPreviewPanel
 import io.github.miyukiru.octonya.ui.shell.ThemePreviewPanel
 import io.github.miyukiru.octonya.ui.shell.ShellGroup
 import io.github.miyukiru.octonya.ui.shell.ShellIconButton
-import io.github.miyukiru.octonya.ui.shell.ShellIconButtonDivider
+import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
 import io.github.miyukiru.octonya.ui.shell.ShellListRow
 import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
