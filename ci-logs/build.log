@@ -37,7 +37,6 @@ Unable to strip the following libraries, packaging them as they are: libdatastor
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeExtDexDebug
-
 > Task :app:compileDebugKotlin
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/data/MainViewModel.kt:91:35 There is more than one label with such a name in this scope
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/data/MainViewModel.kt:282:30 Parameter 'e' is never used, could be renamed to _
@@ -67,8 +66,8 @@ w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798527408191.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798527795087.json
 
-BUILD SUCCESSFUL in 44s
+BUILD SUCCESSFUL in 1m
 37 actionable tasks: 37 executed
-RUN_ID=52468416713 SHA=7596ccca7acf073c3c949b455a0caaae2c27dbee CONCLUSION=success
+RUN_ID=52469331891 SHA=8ed79df0977547564e0983c299e886cfba617d41 CONCLUSION=success
