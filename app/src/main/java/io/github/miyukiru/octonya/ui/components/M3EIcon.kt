@@ -81,6 +81,7 @@ private fun M3EIconGlyph.vector(): ImageVector = when (this) {
     M3EIconGlyph.BOOKMARK -> Icons.Rounded.Bookmark
     M3EIconGlyph.DONE -> Icons.Rounded.Done
     M3EIconGlyph.ADD -> Icons.Rounded.Add
+    M3EIconGlyph.LOCK -> Icons.Rounded.Lock
 }
 
 enum class M3EIconSize(val dp: Dp) { INLINE(16.dp), LABEL(20.dp), NAV(24.dp), HERO(32.dp) }
