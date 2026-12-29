@@ -92,3 +92,13 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **Markdown 表格 / .md 渲染**：`parseMarkdown` 新增 `Table` 块（表头铺底、行间分隔、对齐、横向滚动），`MarkdownView` 渲染表格；文件预览页对 `.md` 提供「渲染预览 / 查看源码」切换。
 - **diff 色块**：改为 `parseDiffLines` 逐行模型，`+` / `−` / `@@` 行整行铺红绿/紫底色块，不再只给文字上色。
 - **UI 重构**：细描边玻璃卡片、1px hairline、分组卡统一节奏、固定高度按钮、按压弹簧与页面 Crossfade；收敛为简洁克制的大厂风格。参考 M3E-Skills（Material 3 Expressive 动效/形状/分组原则）与 prism_ui（iOS 风格玻璃质感、连续圆角、克制动效）的设计思路，以 Jetpack Compose 原生实现（prism_ui 为 Flutter 库，不直接引入）。
+
+### 全面 UI 重构（弃用原模板）
+
+- 新增 `ui/shell/` 壳层：`ShellTopBar`（56dp 紧凑单行）、`ShellGroup` / `ShellListRow` / `ShellSectionLabel`（分组列表范式）、`ShellDock`（248×56dp 居中缩小悬浮栏）、`ShellButton` / `ShellIconButton`（弹簧按压）、`AppSheet`（底部弹层）、`IdeEditor`（IDE 风格全屏编辑器）。主页、搜索、通知、设置、个人主页、仓库详情、关于声明全部改用新壳层，不再使用 PageHeader / SectionCard / M3EFloatingBar / 大 hero 卡 / 居中 AlertDialog 模板。
+- **IDE 全屏预览**：代码预览与 diff 均改为标签栏 + 行号槽 + 语法高亮 + 状态栏；diff 的 `+`/`−`/`@@` 整行铺红绿/紫色块，多文件用顶部按钮切换；文件页不显示 Dock 且铺满整屏。
+- **Markdown 表格 bug**：横向滚动 Column 内使用 `weight(1f)`/`fillMaxWidth()` 会导致列宽坍塌与表头错位，改为固定列宽 + 外层横向滚动；Release 说明也改走结构化 Markdown 渲染（原先是纯文本）。
+- **Stars 收藏**：`GET /user/starred` 历史收藏列表页、仓库详情 Star 切换（`PUT`/`DELETE /user/starred/{owner}/{repo}`）、打开他人仓库时补查收藏状态，乐观更新失败回滚。
+- **仓库分享**：顶栏与详情区通过系统分享面板发送 `owner/repo` + 链接。
+- **Fork 复刻**：`POST /repos/{owner}/{repo}/forks`，成功后刷新仓库列表。
+- **推送上传项目**：新建「发布项目」页 → `POST /user/repos` 建仓 → `PUT /repos/{owner}/{repo}/contents/{path}` 逐文件提交（支持多选本地文件、base64）。注意这是 Contents API 逐文件提交，非完整 git push，适合少量文本文件。

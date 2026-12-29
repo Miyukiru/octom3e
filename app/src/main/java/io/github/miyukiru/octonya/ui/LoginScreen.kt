@@ -33,7 +33,8 @@ import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
-import io.github.miyukiru.octonya.ui.components.PageHeader
+import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
 
 @Composable
@@ -52,7 +53,7 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                 M3EIcon(M3EIconGlyph.ACCOUNT_CIRCLE, size = M3EIconSize.HERO,
                     tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.height(16.dp))
-                PageHeader("OctoNya", "Material 3 Expressive · GitHub 客户端")
+                ShellTopBar("OctoNya", subtitle = "Material 3 Expressive · GitHub 客户端")
             }
         }
         Spacer(Modifier.height(24.dp))
@@ -70,13 +71,13 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                     M3EIcon(if (visible) M3EIconGlyph.VISIBILITY_OFF else M3EIconGlyph.VISIBILITY,
                         size = M3EIconSize.LABEL) } })
             Spacer(Modifier.height(12.dp))
-            M3EPillButton(onClick = { vm.login(token) }, label = "登录", modifier = Modifier.fillMaxWidth())
+            ShellButton(onClick = { vm.login(token) }, label = "登录", modifier = Modifier.fillMaxWidth())
         } else {
             M3EField(value = clientId, onValueChange = { clientId = it },
                 placeholder = "OAuth App Client ID", modifier = Modifier.fillMaxWidth(),
                 leadingGlyph = M3EIconGlyph.CODE)
             Spacer(Modifier.height(12.dp))
-            M3EPillButton(onClick = { vm.deviceLogin(clientId) }, label = if (state.devicePending) "等待授权…" else "获取设备码",
+            ShellButton(onClick = { vm.deviceLogin(clientId) }, label = if (state.devicePending) "等待授权…" else "获取设备码",
                 modifier = Modifier.fillMaxWidth())
             if (code != null) {
                 Spacer(Modifier.height(16.dp))
@@ -92,7 +93,7 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                         Text(code.user_code, style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(12.dp))
-                        M3EPillButton(onClick = {
+                        ShellButton(onClick = {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, code.verification_uri.toUri()))
                         }, label = "打开验证页")
                         Spacer(Modifier.height(8.dp))
@@ -101,7 +102,7 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                M3EPillButton(onClick = vm::cancelDevice, label = "取消")
+                ShellButton(onClick = vm::cancelDevice, label = "取消")
             }
         }
         Spacer(Modifier.height(16.dp))

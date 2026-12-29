@@ -5,16 +5,13 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -26,24 +23,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.miyukiru.octonya.data.MainViewModel
+import io.github.miyukiru.octonya.debug.DebugLog
 import io.github.miyukiru.octonya.theme.M3ETheme
 import io.github.miyukiru.octonya.theme.SyntaxPreset
 import io.github.miyukiru.octonya.theme.ThemePreset
 import io.github.miyukiru.octonya.theme.customTokens
-import io.github.miyukiru.octonya.ui.components.M3EDialog
-import io.github.miyukiru.octonya.ui.components.M3EFab
-import io.github.miyukiru.octonya.ui.components.M3EFloatingBar
-import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
-import io.github.miyukiru.octonya.ui.components.M3EIconSize
-import io.github.miyukiru.octonya.ui.components.M3EPillButton
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
-import io.github.miyukiru.octonya.debug.DebugLog
+import io.github.miyukiru.octonya.ui.shell.AppSheet
+import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellDock
+import io.github.miyukiru.octonya.ui.shell.ShellDockItem
 
 private data class Tab(val route: String, val label: String, val glyph: M3EIconGlyph)
 private val TABS = listOf(
@@ -62,7 +56,6 @@ fun OctoNyaApp(vm: MainViewModel) {
     fun nav(to: String) { if (route != to) { stack.add(route); route = to } }
     fun back() { route = stack.removeLastOrNull() ?: "home" }
 
-    // 图标别名切换只在设置页由用户主动触发时执行；启动期不再改组件启用状态
     LaunchedEffect(state.error) {
         if (s.token != null) state.error?.let {
             DebugLog.d("ui error: $it")
@@ -73,8 +66,6 @@ fun OctoNyaApp(vm: MainViewModel) {
     var crash by remember { mutableStateOf(DebugLog.crashReport()) }
     var showExit by remember { mutableStateOf(false) }
 
-    // 全面屏手势 / 物理返回键统一收口：先关弹窗 → 再退路由栈 → 最后才询问退出。
-    // 始终 enabled，覆盖系统默认的直接 finish 行为，避免边缘侧滑一下就退出应用。
     BackHandler(enabled = true) {
         when {
             showExit -> showExit = false
@@ -96,19 +87,19 @@ fun OctoNyaApp(vm: MainViewModel) {
             CrashReportDialog(report) { DebugLog.clearCrash(); crash = null }
         }
         if (state.showAbout) AboutDialog(onDismiss = vm::dismissAbout)
-        if (showExit) M3EDialog(
-            onDismiss = { showExit = false },
-            title = { Text("退出 OctoNya？") },
-            text = {
-                Text("检测到返回手势，已为你拦截，避免误滑退出。\n\n" +
-                    "点击「确认退出」关闭应用；选择「继续使用」或再按一次返回即可留在应用内。")
-            },
-            confirm = {
-                Row {
-                    M3EPillButton(onClick = { ctx.findActivity()?.finish() }, label = "确认退出")
-                    M3EPillButton(onClick = { showExit = false }, label = "继续使用", filled = false)
-                }
-            })
+        if (showExit) AppSheet(title = "退出 OctoNya？", onDismiss = { showExit = false },
+            bottomBar = {
+                ShellButton("继续使用", { showExit = false }, filled = false)
+                Spacer(Modifier.size(8.dp))
+                ShellButton("确认退出", { ctx.findActivity()?.finish() })
+            }) {
+            Text("检测到返回手势，已为你拦截，避免误滑退出。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text("选择「确认退出」关闭应用；点击空白处、按返回键或选「继续使用」即可留在应用内。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+        }
 
         if (s.token == null) {
             LoginScreen(vm = vm, state = state)
@@ -116,9 +107,11 @@ fun OctoNyaApp(vm: MainViewModel) {
         }
 
         val mainTab = TABS.any { it.route == route }
+        // IDE 全屏页不显示 Dock，内容铺满整屏
+        val fullScreen = route == "file" || route == "diff"
+
         Box(Modifier.fillMaxSize()) {
-            // 内容层：底部留出悬浮栏空间
-            Box(Modifier.fillMaxSize().padding(bottom = if (mainTab) 92.dp else 0.dp)) {
+            Box(Modifier.fillMaxSize().padding(bottom = if (mainTab && !fullScreen) 76.dp else 0.dp)) {
                 Crossfade(targetState = route, label = "page",
                     animationSpec = spring(stiffness = 320f)) { r ->
                     when (r) {
@@ -126,6 +119,8 @@ fun OctoNyaApp(vm: MainViewModel) {
                         "search" -> SearchScreen(vm, state, ::nav)
                         "notifications" -> NotificationsScreen(vm, state)
                         "settings" -> SettingsScreen(vm, state)
+                        "starred" -> StarredScreen(vm, state, ::nav, ::back)
+                        "publish" -> PublishScreen(vm, state, ::back)
                         "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)
                         "file" -> FilePreviewScreen(vm, state, ::back)
                         "diff" -> DiffScreen(vm, state, ::back)
@@ -133,32 +128,18 @@ fun OctoNyaApp(vm: MainViewModel) {
                     }
                 }
             }
-            if (route == "home") M3EFab(
-                onClick = vm::refresh, glyph = M3EIconGlyph.REFRESH,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp))
             if (mainTab) {
-                M3EFloatingBar(
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 16.dp)
-                        .fillMaxWidth()) {
-                    TABS.forEach { tab ->
-                        val selected = route == tab.route
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = { stack.clear(); route = tab.route },
-                            icon = {
-                                val iconScale by animateFloatAsState(if (selected) 1.12f else 1f,
-                                    spring(stiffness = 380f), label = "nav-icon")
-                                M3EIcon(tab.glyph, size = M3EIconSize.NAV, active = selected,
-                                    modifier = Modifier.scale(iconScale),
-                                    tint = if (selected) MaterialTheme.colorScheme.primary
-                                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
-                            },
-                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
-                            colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
-                    }
+                ShellDock(count = TABS.size,
+                    selected = TABS.indexOfFirst { it.route == route }.coerceAtLeast(0),
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { i ->
+                    val tab = TABS[i]
+                    ShellDockItem(selected = route == tab.route, glyph = tab.glyph,
+                        label = tab.label) { stack.clear(); route = tab.route }
                 }
             }
-            SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (mainTab) 96.dp else 16.dp)) {
+            SnackbarHost(snackbar,
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = if (mainTab) 88.dp else 16.dp)) {
                 M3ESnackbar(it.visuals.message) }
         }
     }

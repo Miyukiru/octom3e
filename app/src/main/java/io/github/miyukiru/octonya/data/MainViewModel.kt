@@ -26,7 +26,9 @@ data class UiState(
     val fileContent: String? = null, val filePath: String = "", val fileDownloadUrl: String? = null,
     val diffFiles: List<DiffFile> = emptyList(), val diffTitle: String = "",
     val deviceCode: DeviceCode? = null, val devicePending: Boolean = false,
-    val showAbout: Boolean = false, val profileEditing: Boolean = false
+    val showAbout: Boolean = false, val profileEditing: Boolean = false,
+    val starredRepos: List<Repo> = emptyList(), val starredIds: Set<String> = emptySet(),
+    val starLoading: Boolean = false
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -46,7 +48,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val fresh = s.token != lastToken
                 lastToken = s.token
                 _ui.update { it.copy(settings = s, showAbout = it.showAbout || (!s.aboutShown)) }
-                if (fresh && !s.token.isNullOrBlank()) loadHome()
+                if (fresh && !s.token.isNullOrBlank()) { loadHome(); loadStarred() }
             }
         }
     }
@@ -129,6 +131,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .onFailure(::err)
     }
 
+    // ---- Star 收藏 ----
+    fun loadStarred() = viewModelScope.launch {
+        _ui.update { it.copy(starLoading = true) }
+        runCatching { api.starred() }.onSuccess { list ->
+            _ui.update { it.copy(starLoading = false, starredRepos = list,
+                starredIds = it.starredIds + list.map { r -> r.fullName.lowercase() }) }
+        }.onFailure { _ui.update { it.copy(starLoading = false) }; err(it) }
+    }
+
+    /** 乐观更新：点一下即变色，失败回滚并提示。 */
+    fun toggleStar(repo: Repo) {
+        val key = repo.fullName.lowercase()
+        val was = key in _ui.value.starredIds
+        _ui.update { st ->
+            st.copy(starredIds = if (was) st.starredIds - key else st.starredIds + key,
+                starredRepos = if (was) st.starredRepos.filterNot { it.fullName.equals(repo.fullName, true) }
+                else listOf(repo) + st.starredRepos)
+        }
+        viewModelScope.launch {
+            val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+            runCatching { if (was) api.unstar(o, repo.name) else api.star(o, repo.name) }
+                .onFailure {
+                    _ui.update { st ->
+                        st.copy(starredIds = if (was) st.starredIds + key else st.starredIds - key,
+                            starredRepos = if (was) listOf(repo) + st.starredRepos
+                            else st.starredRepos.filterNot { it.fullName.equals(repo.fullName, true) })
+                    }
+                    err(it)
+                }
+        }
+    }
+
+    /** 打开他人仓库时补查一次收藏状态。 */
+    private fun checkStarred(repo: Repo) = viewModelScope.launch {
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        if (api.isStarred(o, repo.name)) _ui.update {
+            it.copy(starredIds = it.starredIds + repo.fullName.lowercase()) }
+    }
+
     // ---- 搜索 / 通知 ----
     fun onSearchQueryChange(v: String) = _ui.update { it.copy(searchQuery = v) }
     fun search() = viewModelScope.launch {
@@ -140,6 +181,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun loadNotifications() = viewModelScope.launch {
         runCatching { api.notifications() }.onSuccess { n -> _ui.update { it.copy(notifications = n) } }.onFailure(::err)
+    }
+
+    // ---- 复刻 / 发布项目 ----
+    /** Fork 复刻到当前账号，成功后刷新主页仓库列表。 */
+    fun forkRepo(repo: Repo) = viewModelScope.launch {
+        _ui.update { it.copy(loading = true) }
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        runCatching { api.forkRepo(o, repo.name) }
+            .onSuccess { r ->
+                _ui.update { it.copy(loading = false, error = "已复刻到 ${r.fullName}") }
+                loadHome()
+            }
+            .onFailure(::err)
+    }
+
+    /** 发布项目：新建仓库 → 用 Contents API 逐文件提交。files 为 (路径, base64 内容)。 */
+    fun publishProject(name: String, desc: String, private: Boolean,
+                       files: List<Pair<String, String>>) = viewModelScope.launch {
+        if (name.isBlank()) { _ui.update { it.copy(error = "请填写仓库名") }; return@launch }
+        _ui.update { it.copy(loading = true) }
+        runCatching {
+            val repo = api.createRepo(name.trim(), desc.trim(), private)
+            val owner = repo.owner.login.ifBlank { _ui.value.user?.login.orEmpty() }
+            val branch = repo.defaultBranch.ifBlank { "main" }
+            var ok = 0
+            files.forEach { (path, b64) ->
+                val res = api.putFile(owner, repo.name, path,
+                    "Add $path from OctoNya", b64, branch)
+                if (res.isSuccessful) ok++
+            }
+            Triple(repo, ok, files.size)
+        }.onSuccess { (repo, ok, total) ->
+            _ui.update { it.copy(loading = false,
+                error = "已发布 ${repo.fullName} · 上传 $ok/$total 个文件") }
+            loadHome()
+        }.onFailure(::err)
     }
 
     // ---- 仓库详情 ----
@@ -167,6 +244,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openRepo(repo: Repo) {
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }; val r = repo.name
         _ui.update { it.copy(selectedRepo = repo, treePath = "") }
+        if (repo.fullName.lowercase() !in _ui.value.starredIds) checkStarred(repo)
         viewModelScope.launch {
             _ui.update { it.copy(loading = true) }
             val readme = api.readme(o, r)

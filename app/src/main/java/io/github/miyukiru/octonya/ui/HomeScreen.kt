@@ -1,99 +1,101 @@
 package io.github.miyukiru.octonya.ui
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import coil.compose.AsyncImage
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
-import io.github.miyukiru.octonya.theme.full
-import io.github.miyukiru.octonya.ui.components.M3EFeaturedContainer
-import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
-import io.github.miyukiru.octonya.ui.components.M3EIconSize
-import io.github.miyukiru.octonya.ui.components.M3EPillButton
-import io.github.miyukiru.octonya.ui.components.PageHeader
-import io.github.miyukiru.octonya.ui.components.M3EPillProgress
-import io.github.miyukiru.octonya.ui.components.M3ERow
+import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellGroup
+import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellIconButton
+import io.github.miyukiru.octonya.ui.shell.ShellListRow
+import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
+import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 
+/** 新主页：紧凑顶栏 + 单行资料条 + 分组仓库列表，不再用大标题与大 hero 卡。 */
 @Composable
 fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
-    val ctx = LocalContext.current
-    LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { PageHeader("我的主页", "个人资料与仓库概览") }
+    val u = state.user
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
-            M3EFeaturedContainer(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    AsyncImage(model = state.user?.avatarUrl, contentDescription = "头像",
-                        modifier = Modifier.size(64.dp).clip(MaterialTheme.shapes.full))
-                    Spacer(Modifier.height(12.dp))
-                    Text(state.user?.name ?: state.user?.login ?: "加载中…",
-                        style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onSurface)
-                    Text("@${state.user?.login.orEmpty()}", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                    state.user?.bio?.let { Spacer(Modifier.height(8.dp)); Text(it,
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Stat(M3EIconGlyph.BOOKMARKS, "${state.user?.publicRepos ?: 0} 仓库")
-                        Stat(M3EIconGlyph.PERSON, "${state.user?.followers ?: 0} 粉丝")
-                        Stat(M3EIconGlyph.FAVORITE, "${state.user?.following ?: 0} 关注")
+            ShellTopBar(
+                title = u?.name?.takeIf { it.isNotBlank() } ?: "OctoNya",
+                subtitle = u?.let { "@${it.login}" } ?: "第三方 GitHub 客户端",
+                actions = {
+                    ShellIconButton(M3EIconGlyph.STAR) { vm.loadStarred(); nav("starred") }
+                    Spacer(Modifier.size(6.dp))
+                    ShellIconButton(M3EIconGlyph.ARCHIVE) { nav("publish") }
+                    Spacer(Modifier.size(6.dp))
+                    ShellIconButton(M3EIconGlyph.REFRESH) { vm.refresh() }
+                })
+        }
+        item {
+            // 资料条：单行头像 + 统计，替代原来的大卡片
+            ShellGroup {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (u != null && u.avatarUrl.isNotBlank()) {
+                        AsyncImage(model = u.avatarUrl, contentDescription = null,
+                            modifier = Modifier.size(44.dp).clip(CircleShape))
+                        Spacer(Modifier.size(12.dp))
                     }
-                    Spacer(Modifier.height(12.dp))
-                    M3EPillButton(onClick = { nav("profile") }, label = "管理个人主页")
+                    Column(Modifier.weight(1f)) {
+                        Text(u?.name?.takeIf { it.isNotBlank() } ?: u?.login.orEmpty(),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.W600,
+                            color = MaterialTheme.colorScheme.onSurface)
+                        Text("${u?.publicRepos ?: 0} 仓库 · ${u?.followers ?: 0} 粉丝 · ${u?.following ?: 0} 关注",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    }
+                }
+                ShellGroupDivider()
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShellButton("管理主页", { nav("profile") }, Modifier.weight(1f))
+                    ShellButton("我的收藏", { vm.loadStarred(); nav("starred") },
+                        Modifier.weight(1f), filled = false)
                 }
             }
         }
-        item { Text("我的仓库", style = MaterialTheme.typography.titleLarge,
-            color = MaterialTheme.colorScheme.onBackground) }
-        if (state.repos.isEmpty() && !state.loading) item {
-            io.github.miyukiru.octonya.ui.components.M3EEmptyState(
-                M3EIconGlyph.FOLDER, "还没有仓库", "去 GitHub 创建一个吧") }
-        if (state.loading) item { M3EPillProgress() }
-        items(state.repos, key = { it.id }) { repo ->
-            M3ERow(Modifier.fillMaxWidth(), onClick = { vm.openRepo(repo); nav("repo") },
-                headline = { Text(repo.name, style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface) },
-                supporting = { Text(buildString {
-                    repo.description?.let { append(it.take(80)) }
-                    repo.language?.let { if (isNotEmpty()) append(" · "); append(it) }
-                }.ifBlank { "暂无描述" }, style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface) },
-                leading = { M3EIcon(if (repo.private) M3EIconGlyph.ARCHIVE else M3EIconGlyph.FOLDER,
-                    size = M3EIconSize.HERO, tint = MaterialTheme.colorScheme.secondary) },
-                trailing = { Row(verticalAlignment = Alignment.CenterVertically) {
-                    M3EIcon(M3EIconGlyph.STAR, size = M3EIconSize.INLINE, tint = MaterialTheme.colorScheme.tertiary)
-                    Text("${repo.stars}", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface) } })
+        item { ShellSectionLabel("我的仓库", trailing = "${state.repos.size} 个") }
+        if (state.repos.isEmpty()) item {
+            Text("暂无仓库", style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
         }
-        item { M3EPillButton(onClick = {
-            ctx.startActivity(Intent(Intent.ACTION_VIEW,
-                (state.user?.htmlUrl ?: "https://github.com").toUri()))
-        }, label = "在浏览器打开主页") }
-    }
-}
-
-@Composable private fun Stat(glyph: M3EIconGlyph, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        M3EIcon(glyph, size = M3EIconSize.INLINE, tint = MaterialTheme.colorScheme.tertiary)
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        items(state.repos, key = { it.id }) { repo ->
+            ShellGroup {
+                ShellListRow(
+                    title = repo.name,
+                    subtitle = repo.description?.takeIf { it.isNotBlank() } ?: repo.fullName,
+                    glyph = M3EIconGlyph.FOLDER,
+                    trailing = "★ ${repo.stars}",
+                    onClick = { vm.openRepo(repo); nav("repo") })
+            }
+            Spacer(Modifier.height(2.dp))
+        }
     }
 }

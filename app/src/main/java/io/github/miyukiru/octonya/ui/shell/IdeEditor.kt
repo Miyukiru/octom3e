@@ -1,0 +1,141 @@
+package io.github.miyukiru.octonya.ui.shell
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.miyukiru.octonya.ui.components.M3EIcon
+import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import io.github.miyukiru.octonya.util.CodeFont
+
+/** 编辑器里的一行：行号槽文字、正文、整行底色、正文色。 */
+data class IdeLine(
+    val gutter: String,
+    val text: AnnotatedString,
+    val background: Color = Color.Transparent,
+    val color: Color = Color.Transparent
+)
+
+/**
+ * IDE 风格全屏编辑器：标签栏 → 行号槽 + 代码区 → 状态栏。
+ * 行号与代码行同处一个 Row，天然对齐；整体横向滚动，纵向滚动独立。
+ */
+@Composable
+fun IdeEditor(
+    fileName: String,
+    lines: List<IdeLine>,
+    modifier: Modifier = Modifier,
+    subtitle: String = "",
+    language: String = "",
+    statusRight: String = "",
+    editorBg: Color,
+    gutterColor: Color,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {}
+) {
+    val hScroll = rememberScrollState()
+    val vScroll = rememberScrollState()
+    Column(modifier.fillMaxSize().background(editorBg)) {
+        // ── 标签栏 ──
+        Row(Modifier.fillMaxWidth().height(44.dp)
+            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
+            .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            ShellIconButton(M3EIconGlyph.ARROW_BACK, onBack)
+            Spacer8()
+            Surface(shape = MaterialTheme.shapes.extraSmall,
+                color = editorBg.copy(alpha = 0.85f),
+                modifier = Modifier.height(32.dp).widthIn(max = 260.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 10.dp)) {
+                    M3EIcon(M3EIconGlyph.CODE, size = M3EIconSize.INLINE,
+                        tint = MaterialTheme.colorScheme.primary)
+                    Spacer8()
+                    Text(fileName, fontFamily = CodeFont,
+                        style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, color = MaterialTheme.colorScheme.onSurface)
+                    Spacer8()
+                    Box(Modifier.size(5.dp).background(MaterialTheme.colorScheme.primary,
+                        androidx.compose.foundation.shape.CircleShape))
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            actions()
+        }
+        // 副标题（路径 / 变更统计）
+        if (subtitle.isNotBlank()) {
+            Text(subtitle, fontFamily = CodeFont,
+                style = MaterialTheme.typography.labelSmall,
+                color = gutterColor, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)
+                    .background(editorBg))
+        }
+        // ── 代码区 ──
+        Column(Modifier.weight(1f).fillMaxWidth()
+            .verticalScroll(vScroll).horizontalScroll(hScroll)) {
+            lines.forEach { line ->
+                Row(Modifier.fillMaxWidth().height(22.dp).background(line.background),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text(line.gutter, fontFamily = CodeFont,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = gutterColor, textAlign = TextAlign.End,
+                        maxLines = 1,
+                        modifier = Modifier.width(52.dp).padding(end = 10.dp))
+                    Box(Modifier.width(1.dp).height(22.dp)
+                        .background(gutterColor.copy(alpha = 0.18f)))
+                    Text(text = line.text, fontFamily = CodeFont,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (line.color == Color.Transparent)
+                            MaterialTheme.colorScheme.onSurface else line.color,
+                        maxLines = 1, softWrap = false,
+                        modifier = Modifier.padding(start = 12.dp, end = 24.dp))
+                }
+            }
+        }
+        // ── 状态栏 ──
+        Row(Modifier.fillMaxWidth().height(28.dp)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+            .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            StatusChip(language.ifBlank { "TEXT" })
+            StatusChip("${lines.size} 行")
+            StatusChip("UTF-8")
+            Spacer(Modifier.weight(1f))
+            Text(statusRight, style = MaterialTheme.typography.labelSmall,
+                fontFamily = CodeFont, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        }
+    }
+}
+
+@Composable
+private fun StatusChip(text: String) {
+    Text(text, style = MaterialTheme.typography.labelSmall, fontFamily = CodeFont,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+}
+
+@Composable
+private fun Spacer8() = androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))

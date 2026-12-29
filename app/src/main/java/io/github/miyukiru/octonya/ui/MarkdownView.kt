@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.github.miyukiru.octonya.theme.LocalSyntaxPalette
@@ -30,7 +32,7 @@ import io.github.miyukiru.octonya.util.highlightCode
 import io.github.miyukiru.octonya.util.inlineSpan
 import io.github.miyukiru.octonya.util.parseMarkdown
 
-/** README 渲染：按 Markdown 块分别排版，代码块独立铺底 + 等宽高亮，标题/列表/引用各有层级。 */
+/** README / Release 说明：按 Markdown 块分别排版，代码块独立铺底 + 等宽高亮。 */
 @Composable
 fun MarkdownView(src: String, modifier: Modifier = Modifier) {
     val blocks = remember(src) { parseMarkdown(src) }
@@ -53,14 +55,7 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier) {
                         3 -> MaterialTheme.typography.titleMedium
                         else -> MaterialTheme.typography.titleSmall
                     }
-                    Column {
-                        if (block.level <= 2) {
-                            Box(Modifier.size(width = 28.dp, height = 3.dp)
-                                .background(accent, MaterialTheme.shapes.full))
-                            Spacer(Modifier.height(6.dp))
-                        }
-                        Text(block.text, style = style, color = accent)
-                    }
+                    Text(block.text, style = style, color = accent)
                 }
                 is MdBlock.Paragraph -> inline(block.text)
                 is MdBlock.Code -> Surface(
@@ -101,39 +96,50 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** 表格：表头浅色铺底、行间细分隔线、单元格按对齐方式排版，横向可滚动。 */
+/**
+ * 表格：固定列宽 + 外层横向滚动。
+ * 之前在 horizontalScroll 的 Column 里用 weight(1f) / fillMaxWidth()，
+ * 子项拿到的是无限宽度约束，会出现列宽坍塌、表头与行错位甚至测量异常，这里彻底避开。
+ */
 @Composable
 private fun MdTable(block: MdBlock.Table) {
     val line = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
     val headBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
     val cols = block.header.size.coerceAtLeast(1)
-    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-        .background(line, MaterialTheme.shapes.small)) {
-        Row(Modifier.background(headBg)) {
-            block.header.forEachIndexed { i, cell ->
-                Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    Text(cell, style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontFamily = CodeFont,
-                        textAlign = if (block.align.getOrNull(i) == 1) androidx.compose.ui.text.style.TextAlign.Center
-                        else if (block.align.getOrNull(i) == 2) androidx.compose.ui.text.style.TextAlign.End
-                        else androidx.compose.ui.text.style.TextAlign.Start,
-                        modifier = Modifier.fillMaxWidth())
+    val colWidth = 160.dp
+    val rowWidth = colWidth * cols
+
+    fun alignOf(i: Int): TextAlign = when (block.align.getOrNull(i)) {
+        1 -> TextAlign.Center
+        2 -> TextAlign.End
+        else -> TextAlign.Start
+    }
+
+    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.width(rowWidth)) {
+            Column {
+                Row(Modifier.width(rowWidth).background(headBg)) {
+                    block.header.forEachIndexed { i, cell ->
+                        Text(cell, style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontFamily = CodeFont, textAlign = alignOf(i),
+                            maxLines = 2,
+                            modifier = Modifier.width(colWidth).padding(10.dp))
+                    }
                 }
-            }
-        }
-        block.rows.forEachIndexed { ri, row ->
-            Row(Modifier.fillMaxWidth()
-                .background(if (ri % 2 == 0) MaterialTheme.colorScheme.surface
-                    else MaterialTheme.colorScheme.surfaceContainer)) {
-                for (i in 0 until cols) {
-                    Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 7.dp)) {
-                        Text(row.getOrNull(i).orEmpty(), style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            textAlign = if (block.align.getOrNull(i) == 1) androidx.compose.ui.text.style.TextAlign.Center
-                            else if (block.align.getOrNull(i) == 2) androidx.compose.ui.text.style.TextAlign.End
-                            else androidx.compose.ui.text.style.TextAlign.Start,
-                            modifier = Modifier.fillMaxWidth())
+                block.rows.forEachIndexed { ri, row ->
+                    Box(Modifier.width(rowWidth).height(1.dp).background(line))
+                    Row(Modifier.width(rowWidth)
+                        .background(if (ri % 2 == 0) MaterialTheme.colorScheme.surface
+                        else MaterialTheme.colorScheme.surfaceContainer)) {
+                        for (i in 0 until cols) {
+                            Text(row.getOrNull(i).orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                textAlign = alignOf(i), maxLines = 4,
+                                modifier = Modifier.width(colWidth).padding(10.dp))
+                        }
                     }
                 }
             }

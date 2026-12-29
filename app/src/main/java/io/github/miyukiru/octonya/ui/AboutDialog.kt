@@ -1,11 +1,12 @@
 package io.github.miyukiru.octonya.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,54 +14,109 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.miyukiru.octonya.debug.DebugLog
-import io.github.miyukiru.octonya.ui.components.M3EChip
-import io.github.miyukiru.octonya.ui.components.M3EDialog
-import io.github.miyukiru.octonya.ui.components.M3EPillButton
+import io.github.miyukiru.octonya.ui.components.M3EIcon
+import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import io.github.miyukiru.octonya.ui.shell.AppSheet
+import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellGroup
+import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellListRow
 
-/** 参考 InkMark 的开源声明结构：首次启动展示，设置页可随时查阅。 */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+private val TITLES = listOf("开源声明", "开发者", "隐私", "致谢")
+private const val REPO_URL = "https://github.com/Miyukiru/octom3e"
+
+/** 参考 InkMark 的声明结构，但改为底部弹层 + 分栏内容，不再用居中 AlertDialog 模板。 */
 @Composable
 fun AboutDialog(onDismiss: () -> Unit) {
     var page by remember { mutableStateOf(0) }
-    val titles = listOf("开源声明", "开发者", "隐私", "致谢")
-    M3EDialog(
+    val clip = LocalClipboardManager.current
+    AppSheet(
+        title = "关于 OctoNya",
         onDismiss = onDismiss,
-        title = { Text("关于 OctoNya", style = MaterialTheme.typography.titleLarge) },
-        text = {
-            Column {
-                androidx.compose.foundation.layout.FlowRow(
-                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
-                    titles.forEachIndexed { i, t -> M3EChip(t, page == i) { page = i } }
-                }
-                Spacer(Modifier.height(12.dp))
-                Column(Modifier.fillMaxWidth().height(240.dp).verticalScroll(rememberScrollState())) {
-                    Text(
-                        when (page) {
-                            0 -> "OctoNya 是一款开源免费的第三方 GitHub Android 客户端，源代码以 Apache License 2.0 协议公开于 GitHub。任何个人或组织都可以免费下载、使用、学习、修改和分发本软件，但请遵守以下约定。\n\n" +
-                                "禁止商用与倒卖：本软件禁止用于任何形式的商业用途，包括但不限于付费分发、捆绑销售、以本软件名义收取费用，以及将本软件或其修改版本进行倒卖。\n\n" +
-                                "尊重他人劳动成果：转载、二次开发或分发本软件时，请保留原作者署名、版权信息、本声明以及原始仓库链接，不得删除或篡改上述内容，也不得将他人的劳动成果据为己有。\n\n" +
-                                "免责声明：本软件按「现状」提供，不附带任何明示或默示的担保。因使用或无法使用本软件而产生的任何损失，作者不承担责任。\n\n" +
-                                "GitHub REST API 的使用受 GitHub 服务条款约束；本软件与 GitHub, Inc. 无隶属或背书关系。"
-                            1 -> "开发者：Evelyn\n\nQQ：3633190269\n邮箱：evelynrose520@sina.com\nGitHub：https://github.com/Miyukiru\n\n仓库：https://github.com/Miyukiru/octom3e（OctoNya）\n\n如果 OctoNya 恰好帮到了你，欢迎前往 GitHub 仓库点亮一颗 Star。你的每一次 Star、每一条 Issue 与每一个 Pull Request，都是让这个项目继续走下去的理由。"
-                            2 -> "隐私与数据：OctoNya 需要网络权限以访问 GitHub REST API。\n\n" +
-                                "访问令牌、主题偏好与自定义背景图片仅保存在应用私有目录（DataStore 与私有文件），不上传、不写入日志、不包含在 CI 或发行物中。\n\n" +
-                                "应用不包含广告、埋点或第三方分析 SDK；不会收集通讯录、位置、相册等与功能无关的数据。\n\n" +
-                                "导入的背景图片只在本机渲染，不会离开设备。下载文件与 Release 资源时，若启用镜像加速，下载地址会经过所选镜像服务，请自行评估信任程度。\n\n" +
-                                "建议为登录使用最小权限、有限期的 OAuth Device Flow 或 fine-grained PAT。"
-                            else -> "Jetpack Compose / AndroidX：Apache-2.0 许可。\n\n" +
-                                "Material Symbols 可变字体：Google，Apache-2.0 许可（子集化后仅含所需字形）。\n\n" +
-                                "JetBrains Mono：SIL Open Font License 1.1，用于代码与 diff 的等宽渲染。\n\n" +
-                                "Retrofit / OkHttp / Gson / Coil / DataStore / Navigation Compose：各自遵循其开源许可。\n\n" +
-                                "M3E 设计规范：Catppuccin Mocha、Dracula、Nord、Tokyo Night、GitHub Dark、Monokai Pro 配色，以及 One Dark Pro、Tokyo Night、GitHub Theme、Monokai 语法高亮配色，版权与许可归各自作者所有。\n\n" +
-                                "软件图标：4 套预设由用户提供，仅用于本应用。"
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface)
+        tabs = TITLES,
+        selectedTab = page,
+        onTabSelected = { page = it },
+        bottomBar = { ShellButton("我知道了", onDismiss) }) {
+        when (page) {
+            0 -> {
+                Headline("开源免费", "Apache License 2.0")
+                Para("OctoNya 是一款开源免费的第三方 GitHub Android 客户端，源代码公开于 GitHub。"
+                    + "任何个人或组织都可以免费下载、使用、学习、修改和分发本软件，但请遵守以下约定。")
+                Bullet("禁止商用与倒卖", "禁止付费分发、捆绑销售、以本软件名义收费，或倒卖本软件及其修改版本。")
+                Bullet("尊重他人劳动成果", "转载、二次开发或分发时请保留原作者署名、版权信息、本声明与原始仓库链接。")
+                Bullet("免责声明", "本软件按「现状」提供，不附带任何明示或默示的担保；因使用或无法使用产生的损失，作者不承担责任。")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShellButton("复制仓库链接", { clip.setText(AnnotatedString(REPO_URL)) }, filled = false)
                 }
             }
-        },
-        confirm = { M3EPillButton(onClick = onDismiss, label = "我知道了") })
+            1 -> {
+                Headline("开发者", "Miyukiru")
+                ShellGroup {
+                    ShellListRow("GitHub", subtitle = "@Miyukiru",
+                        glyph = M3EIconGlyph.PERSON)
+                    ShellGroupDivider()
+                    ShellListRow("项目仓库", subtitle = REPO_URL,
+                        glyph = M3EIconGlyph.FOLDER)
+                }
+                Spacer(Modifier.height(12.dp))
+                Para("欢迎提交 Issue 与 Pull Request，帮助 OctoNya 继续完善。")
+            }
+            2 -> {
+                Headline("隐私与数据", "本地优先")
+                Bullet("令牌存储", "访问令牌仅保存在本机应用私有目录，不会上传到除 GitHub 官方 API 之外的任何服务。")
+                Bullet("网络请求", "应用仅与 api.github.com、github.com 及你自行配置的下载镜像通信。")
+                Bullet("无追踪", "不包含广告、埋点或第三方统计 SDK。")
+                Bullet("头像修改", "GitHub 不开放头像上传 API，跳浏览器需在网页端单独登录，App 令牌不会同步到浏览器。")
+            }
+            else -> {
+                Headline("致谢", "站在这些项目之上")
+                Bullet("M3E-Skills", "Material 3 Expressive 设计原则与形状/动效/分组规范的参考。")
+                Bullet("prism_ui", "iOS 风格玻璃质感、连续圆角与克制动效的设计参考（Flutter 库，未直接引入）。")
+                Bullet("InkMark", "开源声明与隐私说明的结构参考。")
+                Bullet("Jetpack Compose / AndroidX", "Apache-2.0 许可。")
+                Bullet("Material Symbols / JetBrains Mono", "图标与等宽代码字体。")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Headline(title: String, caption: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        M3EIcon(M3EIconGlyph.INFO, size = M3EIconSize.LABEL,
+            tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.size(8.dp))
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.W600, color = MaterialTheme.colorScheme.onSurface)
+            Text(caption, style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+        }
+    }
+    Spacer(Modifier.height(12.dp))
+}
+
+@Composable
+private fun Para(text: String) {
+    Text(text, style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.82f))
+    Spacer(Modifier.height(14.dp))
+}
+
+@Composable
+private fun Bullet(title: String, body: String) {
+    ShellGroup {
+        Column(Modifier.fillMaxWidth()) {
+            ShellListRow(title, subtitle = body, glyph = M3EIconGlyph.CHECK_CIRCLE)
+        }
+    }
+    Spacer(Modifier.height(6.dp))
 }

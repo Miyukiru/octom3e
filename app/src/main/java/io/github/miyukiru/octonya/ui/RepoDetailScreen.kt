@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,16 +29,17 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
-import io.github.miyukiru.octonya.ui.components.M3EChip
-import io.github.miyukiru.octonya.ui.components.M3EFeaturedContainer
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
-import io.github.miyukiru.octonya.ui.components.PageHeader
-import io.github.miyukiru.octonya.ui.components.M3EPillButton
-import io.github.miyukiru.octonya.ui.components.M3ERow
+import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellGroup
+import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellIconButton
+import io.github.miyukiru.octonya.ui.shell.ShellListRow
+import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
+import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.util.downloadWithMirror
-
 
 private val REPO_TABS = listOf("概览", "代码", "提交", "PR", "Releases", "Issues")
 
@@ -47,51 +48,89 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
     val repo = state.selectedRepo ?: return
     val ctx = LocalContext.current
     var tab by remember { mutableStateOf(0) }
+    val starred = repo.fullName.lowercase() in state.starredIds
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.closeRepo(); back() }) {
-                M3EIcon(M3EIconGlyph.ARROW_BACK, size = M3EIconSize.NAV) }
-            PageHeader(repo.name, repo.fullName) } }
-        item {
-            M3EFeaturedContainer(Modifier.fillMaxWidth()) { Column(Modifier.padding(20.dp)) {
-                Text(repo.fullName, style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.primary)
-                repo.description?.let { Spacer(Modifier.height(8.dp)); Text(it,
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Label(M3EIconGlyph.STAR, "${repo.stars} stars")
-                    Label(M3EIconGlyph.CALL_MERGE, "${repo.forks} forks")
-                    repo.language?.let { Label(M3EIconGlyph.CODE, it) }
-                    Label(M3EIconGlyph.PUBLIC, repo.defaultBranch)
-                }
-                Spacer(Modifier.height(12.dp))
-                M3EPillButton(onClick = { downloadWithMirror(ctx, state.settings,
-                    "https://github.com/${repo.fullName}/archive/refs/heads/${repo.defaultBranch}.zip") },
-                    label = "下载 ${repo.defaultBranch} 源码包")
-            } }
+    fun shareRepo() {
+        runCatching {
+            ctx.startActivity(Intent.createChooser(
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, "${repo.fullName}\nhttps://github.com/${repo.fullName}")
+                    putExtra(Intent.EXTRA_SUBJECT, repo.fullName)
+                }, "分享仓库"))
         }
-        item { Row(Modifier.horizontalScroll(rememberScrollState())) {
-            REPO_TABS.forEachIndexed { i, t -> M3EChip(t, tab == i) { tab = i } } } }
+    }
+
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item {
+            ShellTopBar(repo.name, subtitle = repo.fullName,
+                leadingGlyph = M3EIconGlyph.ARROW_BACK,
+                onLeading = { vm.closeRepo(); back() },
+                actions = {
+                    ShellIconButton(M3EIconGlyph.OPEN_IN_NEW) { shareRepo() }
+                    Spacer(Modifier.size(6.dp))
+                    ShellIconButton(M3EIconGlyph.STAR,
+                        onClick = { vm.toggleStar(repo) },
+                        tint = if (starred) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface)
+                    Spacer(Modifier.size(6.dp))
+                    ShellIconButton(M3EIconGlyph.CALL_MERGE) { vm.forkRepo(repo) }
+                })
+        }
+        item {
+            ShellGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Meta(M3EIconGlyph.STAR, "${repo.stars}")
+                        Meta(M3EIconGlyph.CALL_MERGE, "${repo.forks}")
+                        repo.language?.let { Meta(M3EIconGlyph.CODE, it) }
+                        Meta(M3EIconGlyph.PUBLIC, repo.defaultBranch)
+                    }
+                    repo.description?.takeIf { it.isNotBlank() }?.let {
+                        Text(it, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+                    }
+                }
+                ShellGroupDivider()
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ShellButton("源码包", {
+                        downloadWithMirror(ctx, state.settings,
+                            "https://github.com/${repo.fullName}/archive/refs/heads/${repo.defaultBranch}.zip")
+                    }, Modifier.weight(1f))
+                    ShellButton("分享", ::shareRepo, Modifier.weight(1f), filled = false)
+                    ShellButton(if (starred) "已收藏" else "Star", { vm.toggleStar(repo) },
+                        Modifier.weight(1f), filled = !starred)
+                }
+            }
+        }
+        item {
+            Row(Modifier.horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                REPO_TABS.forEachIndexed { i, t ->
+                    ShellButton(t, { tab = i }, filled = tab == i)
+                }
+            }
+        }
 
         when (tab) {
             0 -> {
-                item { Text("README", style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground) }
-                item { MarkdownView(state.readme ?: "暂无 README") }
+                item { ShellSectionLabel("README") }
+                item {
+                    Column(Modifier.padding(horizontal = 20.dp)) {
+                        MarkdownView(state.readme ?: "暂无 README")
+                    }
+                }
             }
             1 -> {
-                item { Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("路径: /${state.treePath}", style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurface)
-                    if (state.treePath.isNotEmpty()) M3EPillButton(
-                        onClick = { vm.openTreePath(state.treePath.substringBeforeLast('/', "")) }, label = "上一级")
-                } }
+                item { ShellSectionLabel("代码", trailing = "/${state.treePath}") }
+                if (state.treePath.isNotEmpty()) item {
+                    ShellButton("上一级", { vm.openTreePath(state.treePath.substringBeforeLast('/', "")) },
+                        Modifier.padding(horizontal = 16.dp))
+                }
                 val prefix = if (state.treePath.isEmpty()) "" else "${state.treePath}/"
-                // git/trees 递归结果里目录项本身也在列表中（type=tree），必须优先按 type 判定，
-                // 否则 "app" 这类无斜杠目录会被当成文件打开，显示「二进制或无法解码的文件」。
                 val children = state.tree.mapNotNull { item ->
                     val path = item.path
                     if (!path.startsWith(prefix) || path == state.treePath) return@mapNotNull null
@@ -105,81 +144,93 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                 }.distinctBy { it.first }
                     .sortedWith(compareBy({ !it.second }, { it.first }))
                 items(children, key = { it.first }) { (path, isDir, size) ->
-                    M3ERow(Modifier.fillMaxWidth(), onClick = {
-                        if (isDir) vm.openTreePath(path) else { vm.openFile(path); nav("file") } },
-                        headline = { Text(path.removePrefix(prefix), style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface) },
-                        supporting = { Text(if (isDir) "目录" else "$size B",
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface) },
-                        leading = { M3EIcon(if (isDir) M3EIconGlyph.FOLDER else M3EIconGlyph.CODE,
-                            size = M3EIconSize.LABEL, tint = MaterialTheme.colorScheme.secondary) })
+                    ShellGroup {
+                        ShellListRow(title = path.removePrefix(prefix),
+                            subtitle = if (isDir) "目录" else "$size B",
+                            glyph = if (isDir) M3EIconGlyph.FOLDER else M3EIconGlyph.CODE,
+                            onClick = {
+                                if (isDir) vm.openTreePath(path)
+                                else { vm.openFile(path); nav("file") }
+                            })
+                    }
                 }
             }
             2 -> {
-                if (state.commits.isEmpty()) item { Empty("暂无提交记录") }
+                item { ShellSectionLabel("提交记录", trailing = "${state.commits.size}") }
                 items(state.commits, key = { it.sha }) { c ->
-                    M3ERow(Modifier.fillMaxWidth(), onClick = { vm.openCommitDiff(c); nav("diff") },
-                        headline = { Text(c.commit.message.lineSequence().first(),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) },
-                        supporting = { Text("${c.sha.take(7)} · ${c.commit.author.name} · ${c.commit.author.date.take(10)}",
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface) },
-                        leading = { M3EIcon(M3EIconGlyph.HISTORY, size = M3EIconSize.LABEL,
-                            tint = MaterialTheme.colorScheme.tertiary) })
+                    ShellGroup {
+                        ShellListRow(title = c.commit.message.lineSequence().first(),
+                            subtitle = "${c.sha.take(7)} · ${c.commit.author.name} · ${c.commit.author.date.take(10)}",
+                            glyph = M3EIconGlyph.HISTORY,
+                            onClick = { vm.openCommitDiff(c); nav("diff") })
+                    }
                 }
             }
             3 -> {
-                if (state.pulls.isEmpty()) item { Empty("暂无开放 PR") }
+                item { ShellSectionLabel("Pull Requests", trailing = "${state.pulls.size}") }
                 items(state.pulls, key = { it.number }) { pr ->
-                    M3ERow(Modifier.fillMaxWidth(), onClick = { vm.openPrDiff(pr); nav("diff") },
-                        headline = { Text(pr.title, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface) },
-                        supporting = { Text("#${pr.number} · ${pr.user?.login.orEmpty()} · ${pr.createdAt.take(10)}",
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface) },
-                        leading = { M3EIcon(M3EIconGlyph.CALL_MERGE, size = M3EIconSize.LABEL,
-                            tint = MaterialTheme.colorScheme.tertiary) })
+                    ShellGroup {
+                        ShellListRow(title = pr.title,
+                            subtitle = "#${pr.number} · ${pr.user?.login.orEmpty()} · ${pr.createdAt.take(10)}",
+                            glyph = M3EIconGlyph.CALL_MERGE,
+                            onClick = { vm.openPrDiff(pr); nav("diff") })
+                    }
                 }
             }
             4 -> {
-                if (state.releases.isEmpty()) item { Empty("暂无 Release") }
+                item { ShellSectionLabel("Releases", trailing = "${state.releases.size}") }
                 items(state.releases, key = { it.id }) { r ->
-                    M3EFeaturedContainer(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp)) {
-                        Text(r.name.ifBlank { r.tagName }, style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary)
-                        Text("${r.tagName} · ${r.publishedAt.take(10)}",
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
-                        r.body?.let { Spacer(Modifier.height(8.dp)); Text(it.take(500),
-                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface) }
-                        r.assets.forEach { a ->
-                            M3EPillButton(onClick = { downloadWithMirror(ctx, state.settings, a.browserDownloadUrl) },
-                                label = "下载 ${a.name}") }
-                        Spacer(Modifier.height(8.dp))
-                        M3EPillButton(onClick = { downloadWithMirror(ctx, state.settings, r.zipballUrl) }, label = "zip 源码")
-                        M3EPillButton(onClick = { downloadWithMirror(ctx, state.settings, r.tarballUrl) }, label = "tar 源码")
-                    } }
+                    ShellGroup {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(r.name.ifBlank { r.tagName },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text("${r.tagName} · ${r.publishedAt.take(10)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                            // Release 说明同样走结构化 Markdown 渲染（含表格），不再用纯文本
+                            MarkdownView(r.body.orEmpty())
+                            r.assets.forEach { a ->
+                                ShellButton("下载 ${a.name}", {
+                                    downloadWithMirror(ctx, state.settings, a.browserDownloadUrl)
+                                })
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ShellButton("zip 源码", {
+                                    downloadWithMirror(ctx, state.settings, r.zipballUrl)
+                                }, filled = false)
+                                ShellButton("tar 源码", {
+                                    downloadWithMirror(ctx, state.settings, r.tarballUrl)
+                                }, filled = false)
+                            }
+                        }
+                    }
                 }
             }
             5 -> {
-                if (state.issues.isEmpty()) item { Empty("暂无开放 Issue") }
+                item { ShellSectionLabel("Issues", trailing = "${state.issues.size}") }
                 items(state.issues, key = { it.number }) { issue ->
-                    M3ERow(Modifier.fillMaxWidth(), onClick = {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW, issue.htmlUrl.toUri())) },
-                        headline = { Text(issue.title, style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurface) },
-                        supporting = { Text("#${issue.number} · ${issue.user?.login.orEmpty()}",
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface) },
-                        leading = { M3EIcon(M3EIconGlyph.INFO, size = M3EIconSize.LABEL,
-                            tint = MaterialTheme.colorScheme.tertiary) })
+                    ShellGroup {
+                        ShellListRow(title = issue.title,
+                            subtitle = "#${issue.number} · ${issue.user?.login.orEmpty()}",
+                            glyph = M3EIconGlyph.INFO,
+                            onClick = {
+                                ctx.startActivity(Intent(Intent.ACTION_VIEW, issue.htmlUrl.toUri()))
+                            })
+                    }
                 }
             }
         }
     }
 }
 
-@Composable private fun Empty(t: String) = Text(t, style = MaterialTheme.typography.bodyMedium,
-    color = MaterialTheme.colorScheme.onSurface)
-@Composable private fun Label(glyph: M3EIconGlyph, text: String) {
+@Composable
+private fun Meta(glyph: M3EIconGlyph, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        M3EIcon(glyph, size = M3EIconSize.INLINE, tint = MaterialTheme.colorScheme.tertiary)
-        Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+        M3EIcon(glyph, size = M3EIconSize.INLINE,
+            tint = MaterialTheme.colorScheme.tertiary)
+        Spacer(Modifier.size(4.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
     }
 }

@@ -38,6 +38,16 @@ class GitHubRepository {
     suspend fun commits(o: String, r: String) = api.commits(o, r)
     suspend fun releases(o: String, r: String) = api.releases(o, r)
     suspend fun notifications() = api.notifications()
+    suspend fun forkRepo(o: String, r: String) = api.forkRepo(o, r)
+    suspend fun createRepo(name: String, desc: String, private: Boolean) =
+        api.createRepo(mapOf("name" to name, "description" to desc,
+            "private" to private, "auto_init" to true))
+    suspend fun putFile(o: String, r: String, path: String, message: String, base64: String, branch: String) =
+        api.putFile(o, r, path, mapOf("message" to message, "content" to base64, "branch" to branch))
+    suspend fun starred() = api.starred()
+    suspend fun isStarred(o: String, r: String): Boolean = runCatching { api.isStarred(o, r).isSuccessful }.getOrDefault(false)
+    suspend fun star(o: String, r: String) = api.star(o, r)
+    suspend fun unstar(o: String, r: String) = api.unstar(o, r)
     suspend fun prFiles(o: String, r: String, n: Int) = api.prFiles(o, r, n)
     suspend fun commitFiles(o: String, r: String, sha: String) = api.commitDetail(o, r, sha).files
     suspend fun tree(o: String, r: String, branch: String) = api.tree(o, r, branch)

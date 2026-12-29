@@ -1,17 +1,9 @@
 package io.github.miyukiru.octonya.ui
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,17 +13,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.theme.LocalSyntaxPalette
-import io.github.miyukiru.octonya.ui.components.M3EPillButton
-import io.github.miyukiru.octonya.ui.components.PageHeader
-import io.github.miyukiru.octonya.util.CodeFont
+import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.ui.shell.IdeEditor
+import io.github.miyukiru.octonya.ui.shell.IdeLine
+import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellIconButton
 import io.github.miyukiru.octonya.util.downloadWithMirror
 import io.github.miyukiru.octonya.util.highlightCode
 
-/** 代码预览：语法高亮（4 套预设）+ JetBrains Mono 等宽字体 + 镜像加速下载；.md 可切渲染视图。 */
+/** IDE 风格全屏代码预览：标签栏 + 行号槽 + 语法高亮 + 状态栏。 */
 @Composable
 fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
     val ctx = LocalContext.current
@@ -39,37 +32,44 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
     val clip = LocalClipboardManager.current
     val isMarkdown = state.filePath.endsWith(".md", true) ||
         state.filePath.endsWith(".markdown", true)
-    var rendered by remember(state.filePath) { mutableStateOf(isMarkdown) }
+    var rendered by remember(state.filePath) { mutableStateOf(false) }
     val text = state.fileContent ?: "加载中…"
+    val name = state.filePath.substringAfterLast('/').ifBlank { state.filePath }
+    val lang = state.filePath.substringAfterLast('.', "").uppercase()
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        PageHeader(state.filePath.substringAfterLast('/').ifBlank { state.filePath }, state.filePath)
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            M3EPillButton(onClick = { state.fileDownloadUrl?.let { downloadWithMirror(ctx, state.settings, it) } },
-                label = "下载文件")
-            M3EPillButton(onClick = { clip.setText(AnnotatedString(text)) }, label = "复制", filled = false)
-            if (isMarkdown) M3EPillButton(
-                onClick = { rendered = !rendered },
-                label = if (rendered) "查看源码" else "渲染预览", filled = false)
-            M3EPillButton(onClick = back, label = "返回", filled = false)
+    if (rendered && isMarkdown) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            ShellButton("返回编辑器", { rendered = false })
+            MarkdownView(text)
         }
-        Spacer(Modifier.height(14.dp))
-        if (rendered && isMarkdown) {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                MarkdownView(text)
-            }
-        } else {
-            androidx.compose.material3.Surface(
-                color = palette.bg, shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxSize()) {
-                Text(
-                    text = highlightCode(text, palette),
-                    fontFamily = CodeFont,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(12.dp)
-                        .horizontalScroll(rememberScrollState()).verticalScroll(rememberScrollState()))
-            }
+        return
+    }
+
+    val lines = remember(text, palette) {
+        text.lines().mapIndexed { i, line ->
+            IdeLine(gutter = (i + 1).toString(),
+                text = highlightCode(line, palette))
         }
     }
+
+    IdeEditor(
+        fileName = name,
+        lines = lines,
+        subtitle = state.filePath,
+        language = lang,
+        statusRight = "只读 · ${lines.size} 行",
+        editorBg = palette.bg,
+        gutterColor = palette.comment,
+        onBack = back,
+        actions = {
+            if (isMarkdown) {
+                ShellButton("渲染", { rendered = true }, filled = false)
+            }
+            ShellIconButton(M3EIconGlyph.CONTENT_COPY) {
+                clip.setText(AnnotatedString(text))
+            }
+            ShellIconButton(M3EIconGlyph.DOWNLOAD) {
+                state.fileDownloadUrl?.let { downloadWithMirror(ctx, state.settings, it) }
+            }
+        })
 }

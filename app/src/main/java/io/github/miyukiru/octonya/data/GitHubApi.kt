@@ -1,7 +1,10 @@
 package io.github.miyukiru.octonya.data
 
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.PATCH
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -35,6 +38,28 @@ interface GitHubApi {
                                                                      @Path("n") n: Int): List<DiffFile>
     @GET("repos/{owner}/{repo}/commits/{sha}") suspend fun commitDetail(@Path("owner") o: String, @Path("repo") r: String,
                                                                         @Path("sha") sha: String): CommitDetail
+    /** 当前用户 star 过的仓库，按收藏时间倒序。 */
+    /** Fork 复刻：返回新仓库对象。 */
+    @POST("repos/{owner}/{repo}/forks") suspend fun forkRepo(@Path("owner") o: String,
+                                                              @Path("repo") r: String): Repo
+    /** 在当前用户名下新建仓库。 */
+    @POST("user/repos") suspend fun createRepo(
+        @Body body: Map<String, @JvmSuppressWildcards Any>): Repo
+    /** Contents API 单文件提交（创建或更新），content 为 base64。 */
+    @PUT("repos/{owner}/{repo}/contents/{path}") suspend fun putFile(
+        @Path("owner") o: String, @Path("repo") r: String,
+        @Path("path", encoded = true) path: String,
+        @Body body: Map<String, @JvmSuppressWildcards String>): retrofit2.Response<Unit>
+    @GET("user/starred") suspend fun starred(@Query("per_page") perPage: Int = 100,
+                                              @Query("sort") sort: String = "created",
+                                              @Query("direction") direction: String = "desc"): List<Repo>
+    /** 204 表示已 star，404 表示未 star。 */
+    @GET("user/starred/{owner}/{repo}") suspend fun isStarred(@Path("owner") o: String,
+                                                               @Path("repo") r: String): retrofit2.Response<Unit>
+    @PUT("user/starred/{owner}/{repo}") suspend fun star(@Path("owner") o: String,
+                                                          @Path("repo") r: String): retrofit2.Response<Unit>
+    @DELETE("user/starred/{owner}/{repo}") suspend fun unstar(@Path("owner") o: String,
+                                                               @Path("repo") r: String): retrofit2.Response<Unit>
     @GET("notifications") suspend fun notifications(@Query("all") all: Boolean = false,
                                                     @Query("per_page") n: Int = 50): List<Notification>
 }

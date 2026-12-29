@@ -37,12 +37,14 @@ import io.github.miyukiru.octonya.debug.DebugLog
 import io.github.miyukiru.octonya.theme.SyntaxPreset
 import io.github.miyukiru.octonya.theme.ThemePreset
 import io.github.miyukiru.octonya.ui.components.M3EChip
-import io.github.miyukiru.octonya.ui.components.M3EDialog
 import io.github.miyukiru.octonya.ui.components.M3EField
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
-import io.github.miyukiru.octonya.ui.components.M3EPillButton
-import io.github.miyukiru.octonya.ui.components.PageHeader
-import io.github.miyukiru.octonya.ui.components.SectionCard
+import io.github.miyukiru.octonya.ui.shell.AppSheet
+import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellGroup
+import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
+import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.util.IconSwitcher
 import io.github.miyukiru.octonya.util.MIRRORS
 import java.io.File
@@ -67,107 +69,144 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
         }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { PageHeader("设置", "主题、外观、代码与下载偏好") }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        item { ShellTopBar("设置", subtitle = "主题 · 外观 · 代码 · 下载") }
 
-        item { SectionCard("主题预设", glyph = M3EIconGlyph.PALETTE,
-            caption = "切换只重组主题层，不重启页面") {
-            Chips(ThemePreset.entries.map { it.id to it.label }, s.themeId, vm::setTheme)
-            if (ThemePreset.of(s.themeId) == ThemePreset.CUSTOM) {
-                Text("自定义颜色（#RRGGBB）", style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
-                M3EField(cp, { cp = it }, "主色", Modifier.fillMaxWidth(), M3EIconGlyph.PALETTE)
-                M3EField(cb, { cb = it }, "背景", Modifier.fillMaxWidth(), M3EIconGlyph.DARK_MODE)
-                M3EField(cs, { cs = it }, "表面", Modifier.fillMaxWidth(), M3EIconGlyph.LIGHT_MODE)
-                M3EField(ca, { ca = it }, "点缀", Modifier.fillMaxWidth(), M3EIconGlyph.STAR)
-                M3EPillButton(onClick = { vm.setCustom(cp, cb, cs, ca); vm.setTheme("custom") },
-                    label = "应用自定义主题", modifier = Modifier.fillMaxWidth())
+        item { ShellSectionLabel("外观") }
+        item {
+            ShellGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("主题预设", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(ThemePreset.entries.map { it.id to it.label }, s.themeId, vm::setTheme)
+                    if (ThemePreset.of(s.themeId) == ThemePreset.CUSTOM) {
+                        M3EField(cp, { cp = it }, "主色 #RRGGBB", Modifier.fillMaxWidth())
+                        M3EField(cb, { cb = it }, "背景 #RRGGBB", Modifier.fillMaxWidth())
+                        M3EField(cs, { cs = it }, "表面 #RRGGBB", Modifier.fillMaxWidth())
+                        M3EField(ca, { ca = it }, "点缀 #RRGGBB", Modifier.fillMaxWidth())
+                        ShellButton("应用自定义", { vm.setCustom(cp, cb, cs, ca); vm.setTheme("custom") })
+                    }
+                }
+                ShellGroupDivider()
+                ToggleRow("浅色模式", s.lightMode, vm::setLightMode)
+                ShellGroupDivider()
+                ToggleRow("More Expressive", s.expressive, vm::setExpressive)
+                ShellGroupDivider()
+                Column(Modifier.padding(16.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("界面缩放", style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(Modifier.weight(1f))
+                        Text("${(s.scale * 100).toInt()}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary)
+                    }
+                    Slider(value = s.scale, onValueChange = vm::setScale, valueRange = 0.8f..1.3f)
+                }
+                ShellGroupDivider()
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("背景图片", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    Text(s.backgroundImage?.let { "已导入自定义背景" } ?: "未导入，使用纯色背景",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ShellButton("导入图片", { picker.launch(arrayOf("image/*")) })
+                        ShellButton("清除", { vm.setBackgroundImage(null) }, filled = false)
+                    }
+                }
             }
-        } }
+        }
 
-        item { SectionCard("背景图片主题", glyph = M3EIconGlyph.VISIBILITY,
-            caption = s.backgroundImage?.let { "已导入自定义背景，文字层自动加深以保证可读" } ?: "未导入，当前使用纯色背景") {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                M3EPillButton(onClick = { picker.launch(arrayOf("image/*")) }, label = "导入图片")
-                M3EPillButton(onClick = { vm.setBackgroundImage(null) }, label = "清除", filled = false)
+        item { ShellSectionLabel("代码与下载") }
+        item {
+            ShellGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("语法高亮（等宽字体渲染）", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(SyntaxPreset.entries.map { it.id to it.label }, s.syntaxId, vm::setSyntax)
+                }
+                ShellGroupDivider()
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("下载镜像加速", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(MIRRORS, s.mirrorId, vm::setMirror)
+                    if (s.mirrorId == "custom") {
+                        M3EField(mirrorCustom, { mirrorCustom = it },
+                            "例如 https://ghproxy.net", Modifier.fillMaxWidth())
+                        ShellButton("保存前缀", { vm.setMirrorCustom(mirrorCustom) })
+                    }
+                }
             }
-        } }
+        }
 
-        item { SectionCard("界面缩放", glyph = M3EIconGlyph.SETTINGS,
-            caption = "布局与文字同步缩放，实时生效") {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("${(s.scale * 100).toInt()}%", style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.primary)
-                Slider(value = s.scale, onValueChange = vm::setScale, valueRange = 0.8f..1.3f,
-                    modifier = Modifier.weight(1f).padding(start = 12.dp))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("浅色模式", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                Switch(checked = s.lightMode, onCheckedChange = vm::setLightMode)
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("More Expressive", style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                Switch(checked = s.expressive, onCheckedChange = vm::setExpressive)
-            }
-            Text("headline +10% / 圆角 +20%（§4.2 派生）", style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-        } }
-
-        item { SectionCard("代码语法高亮", glyph = M3EIconGlyph.CODE,
-            caption = "代码与 diff 使用 JetBrains Mono 等宽字体渲染") {
-            Chips(SyntaxPreset.entries.map { it.id to it.label }, s.syntaxId, vm::setSyntax)
-        } }
-
-        item { SectionCard("软件图标预设", glyph = M3EIconGlyph.ACCOUNT_CIRCLE,
-            caption = "默认第 4 个图标；切换后桌面图标可能稍等刷新") {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                (1..4).forEach { i ->
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(painter = painterResource(
-                            when (i) { 1 -> R.drawable.ic_launcher_preview_1; 2 -> R.drawable.ic_launcher_preview_2
-                                3 -> R.drawable.ic_launcher_preview_3; else -> R.drawable.ic_launcher_preview_4 }),
-                            contentDescription = "图标 $i",
-                            modifier = Modifier.size(58.dp).clip(MaterialTheme.shapes.medium))
-                        Spacer(Modifier.size(6.dp))
-                        M3EChip("图标$i", s.iconPreset == i) {
-                            DebugLog.d("user switch icon -> $i")
-                            runCatching { IconSwitcher.apply(ctx, i) }
-                                .onFailure { DebugLog.e("IconSwitcher.apply failed", it) }
-                            vm.setIcon(i)
+        item { ShellSectionLabel("软件图标") }
+        item {
+            ShellGroup {
+                Row(Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    (1..4).forEach { i ->
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Image(painter = painterResource(
+                                when (i) {
+                                    1 -> R.drawable.ic_launcher_preview_1
+                                    2 -> R.drawable.ic_launcher_preview_2
+                                    3 -> R.drawable.ic_launcher_preview_3
+                                    else -> R.drawable.ic_launcher_preview_4
+                                }), contentDescription = "图标 $i",
+                                modifier = Modifier.size(56.dp).clip(MaterialTheme.shapes.medium))
+                            Spacer(Modifier.size(6.dp))
+                            M3EChip("$i", s.iconPreset == i) {
+                                DebugLog.d("user switch icon -> $i")
+                                runCatching { IconSwitcher.apply(ctx, i) }
+                                    .onFailure { DebugLog.e("IconSwitcher.apply failed", it) }
+                                vm.setIcon(i)
+                            }
                         }
                     }
                 }
             }
-        } }
+        }
 
-        item { SectionCard("下载镜像加速", glyph = M3EIconGlyph.DOWNLOAD,
-            caption = "仅影响文件、Release 与源码包下载链接") {
-            Chips(MIRRORS, s.mirrorId, vm::setMirror)
-            if (s.mirrorId == "custom") {
-                M3EField(mirrorCustom, { mirrorCustom = it }, "例如 https://ghproxy.net", Modifier.fillMaxWidth())
-                M3EPillButton(onClick = { vm.setMirrorCustom(mirrorCustom) }, label = "保存前缀")
+        item { ShellSectionLabel("账号与关于") }
+        item {
+            ShellGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("@${state.user?.login ?: "未加载"}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    ShellButton("关于软件 / 开源声明", vm::showAbout, Modifier.fillMaxWidth())
+                    ShellButton("退出登录", { confirmLogout = true }, Modifier.fillMaxWidth(), filled = false)
+                }
             }
-        } }
-
-        item { SectionCard("关于与账号", glyph = M3EIconGlyph.INFO,
-            caption = "@${state.user?.login ?: "未加载"}  ·  ${s.themeId}") {
-            M3EPillButton(onClick = vm::showAbout, label = "关于软件 / 开源声明", modifier = Modifier.fillMaxWidth())
-            M3EPillButton(onClick = { confirmLogout = true }, label = "退出登录", filled = false,
-                modifier = Modifier.fillMaxWidth())
-        } }
+        }
     }
-    if (confirmLogout) M3EDialog(
-        onDismiss = { confirmLogout = false },
-        title = { Text("退出登录？") },
-        text = { Text("本机保存的访问令牌将被清除。") },
-        confirm = { M3EPillButton(onClick = { confirmLogout = false; vm.logout() }, label = "确认") })
+    if (confirmLogout) AppSheet(title = "退出登录？", onDismiss = { confirmLogout = false },
+        bottomBar = {
+            ShellButton("继续使用", { confirmLogout = false }, filled = false)
+            Spacer(Modifier.size(8.dp))
+            ShellButton("确认退出", { confirmLogout = false; vm.logout() })
+        }) {
+        Text("本机保存的访问令牌将被清除，下次启动需重新登录。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+@Composable
+private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(label, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable private fun Chips(items: List<Pair<String, String>>, current: String, onSelect: (String) -> Unit) {
+@Composable
+private fun Chips(items: List<Pair<String, String>>, current: String, onSelect: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.forEach { (id, label) -> M3EChip(label, current == id) { onSelect(id) } }

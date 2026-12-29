@@ -1,0 +1,115 @@
+package io.github.miyukiru.octonya.ui.shell
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+
+/**
+ * 底部弹出面板：带把手、标题、分页标签、可滚动内容、底部操作区。
+ * 取代原 AlertDialog + FilterChip 的「关于」模板；spring 升入动画。
+ */
+@Composable
+fun AppSheet(
+    title: String,
+    onDismiss: () -> Unit,
+    tabs: List<String> = emptyList(),
+    selectedTab: Int = 0,
+    onTabSelected: ((Int) -> Unit)? = null,
+    bottomBar: @Composable () -> Unit = {},
+    content: @Composable () -> Unit
+) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val p by animateFloatAsState(if (shown) 1f else 0f,
+        spring(stiffness = 300f), label = "sheet")
+    Box(Modifier.fillMaxSize()
+        .background(Color.Black.copy(alpha = 0.55f * p))
+        .clickable(onClick = onDismiss),
+        contentAlignment = Alignment.BottomCenter) {
+        Surface(
+            modifier = Modifier.fillMaxWidth()
+                .graphicsLayer { translationY = (1f - p) * 500f; alpha = p }
+                .clickable(enabled = false, onClick = {})
+                .heightIn(max = 620.dp),
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(
+                topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
+            color = MaterialTheme.colorScheme.surface) {
+            Column {
+                // 把手
+                Box(Modifier.size(width = 36.dp, height = 4.dp)
+                    .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f), CircleShape)
+                    .align(Alignment.CenterHorizontally)
+                    .then(Modifier.padding(top = 12.dp)))
+                Spacer(Modifier.height(12.dp))
+                Text(title, style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.W600,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 22.dp))
+                Spacer(Modifier.height(12.dp))
+                if (tabs.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tabs.forEachIndexed { i, t ->
+                            val on = i == selectedTab
+                            Surface(shape = MaterialTheme.shapes.full,
+                                color = if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
+                                else Color.Transparent,
+                                modifier = Modifier.height(32.dp),
+                                onClick = { onTabSelected?.invoke(i) }) {
+                                Box(contentAlignment = Alignment.Center,
+                                    modifier = Modifier.padding(horizontal = 14.dp)) {
+                                    Text(t, style = MaterialTheme.typography.labelMedium,
+                                        color = if (on) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+                Column(Modifier.fillMaxWidth().weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp, vertical = 16.dp)) {
+                    content()
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.End) {
+                    bottomBar()
+                }
+            }
+        }
+    }
+}
