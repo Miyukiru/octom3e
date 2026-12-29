@@ -28,8 +28,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -71,14 +71,15 @@ fun IdeEditor(
     val baseSize = MaterialTheme.typography.labelMedium.fontSize
     val lineHeight = (22.dp * fontScale).coerceAtLeast(18.dp)
     val pinch = Modifier.pointerInput(Unit) {
-        androidx.compose.ui.input.pointer.awaitPointerEventScope {
+        awaitPointerEventScope {
             var prev = 0f
             while (true) {
                 val e = awaitPointerEvent(PointerEventPass.Initial)
                 val down = e.changes.filter { it.pressed }
                 if (down.size >= 2) {
                     val a = down[0].position; val b = down[1].position
-                    val d = kotlin.math.hypot((a.x - b.x), (a.y - b.y))
+                    val d = kotlin.math.hypot(
+                        (a.x - b.x).toDouble(), (a.y - b.y).toDouble()).toFloat()
                     if (prev > 0f && d > 0f) fontScale = (fontScale * d / prev).coerceIn(0.7f, 2.2f)
                     prev = d
                     // 只在多指时消费，单指滚动交还给 verticalScroll / horizontalScroll
