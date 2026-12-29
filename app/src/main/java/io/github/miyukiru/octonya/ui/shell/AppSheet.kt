@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.miyukiru.octonya.theme.full
 
 /**
  * 底部弹出面板：带把手、标题、分页标签、可滚动内容、底部操作区。

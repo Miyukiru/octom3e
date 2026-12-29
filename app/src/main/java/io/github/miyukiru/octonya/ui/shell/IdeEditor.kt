@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -64,7 +65,7 @@ fun IdeEditor(
             .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
             .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            ShellIconButton(M3EIconGlyph.ARROW_BACK, onBack)
+            ShellIconButton(M3EIconGlyph.ARROW_BACK, onClick = onBack)
             Spacer8()
             Surface(shape = MaterialTheme.shapes.extraSmall,
                 color = editorBg.copy(alpha = 0.85f),

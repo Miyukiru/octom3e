@@ -77,9 +77,13 @@ fun ShellTopBar(
 
 /** 圆形图标按钮，按压弹簧反馈。 */
 @Composable
-fun ShellIconButton(glyph: M3EIconGlyph, onClick: () -> Unit, modifier: Modifier = Modifier,
-                    tint: Color = MaterialTheme.colorScheme.onSurface,
-                    container: Color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f)) {
+fun ShellIconButton(
+    glyph: M3EIconGlyph,
+    modifier: Modifier = Modifier,
+    tint: Color = MaterialTheme.colorScheme.onSurface,
+    container: Color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f),
+    onClick: () -> Unit
+) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.88f else 1f,
@@ -158,7 +162,7 @@ fun ShellGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
         .border(1.dp, Hairline, MaterialTheme.shapes.medium),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)) {
-        Column(content = content)
+        Column { content() }
     }
 }
 
