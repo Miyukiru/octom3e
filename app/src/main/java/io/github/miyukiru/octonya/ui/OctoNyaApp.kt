@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -137,7 +136,7 @@ fun OctoNyaApp(vm: MainViewModel) {
                                             targetOffsetX = exitOffset) +
                                         scaleOut(targetScale = if (level) 1f else 0.995f,
                                             animationSpec = PageMotion.soft))
-                                .apply { sizeTransform = SizeTransform(clip = false) }
+
                         }) { key ->
                         when (key.route) {
                             "home" -> HomeScreen(vm, state, ::nav)
