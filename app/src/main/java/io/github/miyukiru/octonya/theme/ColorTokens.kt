@@ -57,18 +57,21 @@ enum class ThemePreset(val id: String, val label: String, val tokens: M3EColorTo
 
 /** 自定义主题：把用户输入的 #RRGGBB 解析为令牌层 Color，组件仍只读 colorScheme.*。 */
 fun customTokens(primary: String, background: String, surface: String, accent: String): M3EColorTokens {
-    // 用 ARGB ULong 构造，避免任何字面颜色出现在令牌文件之外
-    fun parse(s: String, fb: ULong): Color = runCatching { Color(0xFF000000UL or s.removePrefix("#").toULong(16)) }
-        .getOrDefault(Color(fb))
-    val bg = parse(background, 0xFF1e1e2eUL)
-    val sf = parse(surface, 0xFF181825UL)
-    val pr = parse(primary, 0xFFcba6f7UL)
-    val ac = parse(accent, 0xFF94e2d5UL)
+    // 用 Color(color: Int) 的 ARGB 构造；Color(ULong) 是内部编码格式，
+    // 直接塞 ARGB 会让 getColorSpace 解出非法索引而崩溃（ArrayIndexOutOfBounds）。
+    fun parse(s: String, fb: Int): Color = runCatching {
+        val rgb = s.removePrefix("#").toInt(16) and 0xFFFFFF
+        Color(0xFF000000.toInt() or rgb)
+    }.getOrDefault(Color(fb))
+    val bg = parse(background, 0xFF1e1e2e.toInt())
+    val sf = parse(surface, 0xFF181825.toInt())
+    val pr = parse(primary, 0xFFcba6f7.toInt())
+    val ac = parse(accent, 0xFF94e2d5.toInt())
     return M3EColorTokens(
         background = bg, surface = sf, surfaceContainer = sf.copy(alpha = 0.7f),
         primary = pr, secondary = pr.copy(alpha = 0.8f), tertiary = ac,
-        error = Color(0xFFf38ba8UL), onPrimary = bg, outline = sf,
-        inverseSurface = Color(0xFFf8f8f2UL), outlineSafe = ac)
+        error = Color(0xFFf38ba8.toInt()), onPrimary = bg, outline = sf,
+        inverseSurface = Color(0xFFf8f8f2.toInt()), outlineSafe = ac)
 }
 
 /** 代码语法高亮配色：4 套预设，同样只在令牌文件中定义颜色。 */
@@ -79,17 +82,17 @@ data class SyntaxPalette(
 
 enum class SyntaxPreset(val id: String, val label: String, val palette: SyntaxPalette) {
     ONE_DARK_PRO("one_dark_pro", "One Dark Pro", SyntaxPalette(
-        Color(0xFF282c34UL), Color(0xFFabb2bfUL), Color(0xFFc678ddUL), Color(0xFF98c379UL),
-        Color(0xFF5c6370UL), Color(0xFFd19a66UL), Color(0xFFe5c07bUL), Color(0xFF98c379UL), Color(0xFFe06c75UL))),
+        Color(0xFF282c34.toInt()), Color(0xFFabb2bf.toInt()), Color(0xFFc678dd.toInt()), Color(0xFF98c379.toInt()),
+        Color(0xFF5c6370.toInt()), Color(0xFFd19a66.toInt()), Color(0xFFe5c07b.toInt()), Color(0xFF98c379.toInt()), Color(0xFFe06c75.toInt()))),
     TOKYO_NIGHT("tokyo_night", "Tokyo Night", SyntaxPalette(
-        Color(0xFF1a1b26UL), Color(0xFFc0caf5UL), Color(0xFFbb9af7UL), Color(0xFF9ece6aUL),
-        Color(0xFF565f89UL), Color(0xFFff9e64UL), Color(0xFF7aa2f7UL), Color(0xFF9ece6aUL), Color(0xFFf7768eUL))),
+        Color(0xFF1a1b26.toInt()), Color(0xFFc0caf5.toInt()), Color(0xFFbb9af7.toInt()), Color(0xFF9ece6a.toInt()),
+        Color(0xFF565f89.toInt()), Color(0xFFff9e64.toInt()), Color(0xFF7aa2f7.toInt()), Color(0xFF9ece6a.toInt()), Color(0xFFf7768e.toInt()))),
     GITHUB_THEME("github_theme", "GitHub Theme", SyntaxPalette(
-        Color(0xFF0d1117UL), Color(0xFFe6edf3UL), Color(0xFFFF7b72UL), Color(0xFFa5d6ffUL),
-        Color(0xFF8b949eUL), Color(0xFF79c0ffUL), Color(0xFFd2a8ffUL), Color(0xFF3fb950UL), Color(0xFFf85149UL))),
+        Color(0xFF0d1117.toInt()), Color(0xFFe6edf3.toInt()), Color(0xFFFF7b72.toInt()), Color(0xFFa5d6ff.toInt()),
+        Color(0xFF8b949e.toInt()), Color(0xFF79c0ff.toInt()), Color(0xFFd2a8ff.toInt()), Color(0xFF3fb950.toInt()), Color(0xFFf85149.toInt()))),
     MONOKAI("monokai", "Monokai", SyntaxPalette(
-        Color(0xFF272822UL), Color(0xFFf8f8f2UL), Color(0xFFf92672UL), Color(0xFFe6db74UL),
-        Color(0xFF75715eUL), Color(0xFFae81ffUL), Color(0xFF66d9efUL), Color(0xFFa6e22eUL), Color(0xFFf92672UL)));
+        Color(0xFF272822.toInt()), Color(0xFFf8f8f2.toInt()), Color(0xFFf92672.toInt()), Color(0xFFe6db74.toInt()),
+        Color(0xFF75715e.toInt()), Color(0xFFae81ff.toInt()), Color(0xFF66d9ef.toInt()), Color(0xFFa6e22e.toInt()), Color(0xFFf92672.toInt())));
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } ?: ONE_DARK_PRO }
 }
 

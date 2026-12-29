@@ -67,3 +67,9 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 若存在崩溃记录，默认进入**安全模式页**（纯 Compose 文本，不加载图标字体、DataStore、主题），点「进入应用」才加载完整界面。
 - 启动检查点覆盖到 `LoginScreen` / `AboutDialog` / `M3EIcon`（含字体资源 id），崩溃报告里能看到最后执行到的组件。
 - 图标字体改为**静态实例化的 Material Symbols 子集**（Rounded / Outlined 各约 10KB），不再依赖 Android 可变字体 `FontVariation` 加载路径，规避部分 ROM 的 Typeface 解析异常；active 态仍用 spring 动画。
+
+### 启动崩溃根因与修复（OPPO / Android 11 / sdk=30 实测）
+
+崩溃报告显示 `ArrayIndexOutOfBoundsException: length=18; index=37` at `Color.getColorSpace-impl` ← `Color.copy` ← `customTokens`。
+原因：`Color(ULong)` 接收的是 Compose **内部 64 位编码**（含 colorSpace 索引），把 `#RRGGBB` 直接塞进去会得到非法编码，`copy(alpha=)` 读取色彩空间时数组越界。
+修复：令牌文件全部改用 `Color(color: Int)` 的 ARGB 构造（`0xAARRGGBB.toInt()`），`customTokens` 的字符串解析同步改为 Int 并保留兜底；语法高亮 4 套配色一并修正。
