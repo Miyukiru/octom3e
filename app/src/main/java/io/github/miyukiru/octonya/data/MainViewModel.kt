@@ -146,7 +146,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 支持粘贴 https://github.com/owner/repo（含 tree/blob 子路径、.git、末尾斜杠）直接打开仓库。 */
     fun openRepoByUrl(url: String, onOpened: () -> Unit = {}) {
         val clean = url.trim().removeSuffix(".git").trimEnd('/')
-        val m = Regex("(?:https?://)?(?:www\.)?github\.com/([^/\s]+)/([^/\s#?]+)", RegexOption.IGNORE_CASE).find(clean)
+        val m = Regex("""(?:https?://)?(?:www\.)?github\.com/([^/\s]+)/([^/\s#?]+)""", RegexOption.IGNORE_CASE).find(clean)
             ?: Regex("^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$").find(clean)
         if (m == null) { _ui.update { it.copy(error = "无法识别仓库链接，请粘贴 GitHub 仓库地址或 owner/name") }; return }
         val o = m.groupValues[1]; val r = m.groupValues[2]
