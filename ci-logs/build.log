@@ -15,26 +15,32 @@ Daemon will be stopped at the end of the build
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebug
+> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
-> Task :app:processDebugResources
-> Task :app:checkDebugDuplicateClasses
 > Task :app:mergeDebugStartupProfile
-> Task :app:compileDebugKotlin
+> Task :app:mergeDebugJniLibFolders
+> Task :app:checkDebugDuplicateClasses
+> Task :app:processDebugResources
+> Task :app:mergeDebugNativeLibs
+> Task :app:mergeLibDexDebug
+
+> Task :app:stripDebugDebugSymbols
+Unable to strip the following libraries, packaging them as they are: libdatastore_shared_counter.so.
+
+> Task :app:validateSigningDebug
+> Task :app:writeDebugAppMetadata
+> Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeExtDexDebug
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/RepoDetailScreen.kt:134:49 Unresolved reference: width
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:14:37 Unresolved reference: ImageVector
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:32:36 Unresolved reference: ImageVector
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:98:29 Unresolved reference: size
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798523466067.json
+e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/OctoNyaApp.kt:18:35 Unresolved reference: using
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798523732545.json
 
 FAILURE: Build failed with an exception.
 
@@ -303,6 +309,6 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 1m 27s
-23 actionable tasks: 23 executed
-RUN_ID=52459534262 SHA=0696dbb76129046a467605cc0e4c3449a59ea0fe CONCLUSION=failure
+BUILD FAILED in 32s
+30 actionable tasks: 30 executed
+RUN_ID=52460106212 SHA=2339962402e1169ff09f59cab02e6b5180ea42af CONCLUSION=failure
