@@ -47,3 +47,10 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 
 令牌仅存本机 DataStore，不进代码、CI、日志或发行物；请求以 `Authorization: Bearer` 发送。
 建议使用最小权限、有限期的令牌或 Device Flow。曾出现在对话中的令牌按已泄露处理，应及时 revoke。
+
+## 图标说明（安装器 / 白边 / 名称）
+
+- `<application>` 提供 `android:icon` 与 `android:roundIcon`，安装界面不再显示 Android 默认绿色机器人。
+- 4 套图标均为 **adaptive-icon**（`mipmap-anydpi-v26`）：foreground 由原图内切圆裁切后铺满 108dp 画布（四角透明、无白边），background 采样原图边缘深色，桌面启动器只做 mask、不再额外加白色底板并把图案缩小。
+- 低版本沿用同批圆形裁切的 `mipmap-*dpi` PNG。
+- 4 个 activity-alias 的 label 统一为 `@string/app_name`（OctoNya），桌面不再显示中文别名。

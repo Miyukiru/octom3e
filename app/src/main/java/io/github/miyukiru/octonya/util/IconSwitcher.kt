@@ -10,12 +10,14 @@ object IconSwitcher {
     private fun alias(n: Int) = ComponentName(PKG, "$PKG.Icon$n")
 
     fun apply(context: Context, preset: Int) {
-        val pm = context.packageManager
-        for (i in 1..4) {
-            pm.setComponentEnabledSetting(alias(i),
-                if (i == preset) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP)
+        runCatching {
+            val pm = context.packageManager
+            for (i in 1..4) {
+                pm.setComponentEnabledSetting(alias(i),
+                    if (i == preset) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                    else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                    PackageManager.DONT_KILL_APP)
+            }
         }
     }
 }

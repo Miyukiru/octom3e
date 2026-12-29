@@ -51,7 +51,7 @@ fun OctoNyaApp(vm: MainViewModel) {
     fun nav(to: String) { if (route != to) { stack.add(route); route = to } }
     fun back() { route = stack.removeLastOrNull() ?: "home" }
 
-    LaunchedEffect(s.iconPreset) { IconSwitcher.apply(ctx, s.iconPreset) }
+    LaunchedEffect(s.iconPreset) { runCatching { IconSwitcher.apply(ctx, s.iconPreset) } }
     LaunchedEffect(state.error) { state.error?.let { snackbar.showSnackbar(it); vm.clearError() } }
 
     M3ETheme(

@@ -5,6 +5,8 @@
 
     <application
         android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher_4"
+        android:roundIcon="@mipmap/ic_launcher_4"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/Theme.OctoNya"
@@ -22,7 +24,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_1"
-            android:label="@string/icon_1">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -34,7 +36,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_2"
-            android:label="@string/icon_2">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -46,7 +48,7 @@
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_3"
-            android:label="@string/icon_3">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -58,7 +60,7 @@
             android:enabled="true"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_4"
-            android:label="@string/icon_4">
+            android:label="@string/app_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
