@@ -23,6 +23,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.github.miyukiru.octonya.theme.LocalSyntaxPalette
+import io.github.miyukiru.octonya.theme.full
 import io.github.miyukiru.octonya.util.CodeFont
 import io.github.miyukiru.octonya.util.MdBlock
 import io.github.miyukiru.octonya.util.highlightCode
