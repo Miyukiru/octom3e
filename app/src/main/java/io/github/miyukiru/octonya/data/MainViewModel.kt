@@ -30,6 +30,8 @@ data class UiState(
     val showAbout: Boolean = false, val profileEditing: Boolean = false,
     val starredRepos: List<Repo> = emptyList(), val starredIds: Set<String> = emptySet(),
     val starLoading: Boolean = false,
+    val followTab: Int = 0, val followUser: String? = null,
+    val followList: List<User> = emptyList(), val followLoading: Boolean = false,
     val starredTimes: Map<String, String> = emptyMap(),
     val notificationDetail: NotificationDetail? = null,
     val webUrl: String? = null, val webTitle: String = "GitHub 网页"
@@ -183,6 +185,23 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 starredTimes = times,
                 starredIds = it.starredIds + repos.map { r -> r.fullName.lowercase() }) }
         }.onFailure { _ui.update { it.copy(starLoading = false) }; err(it) }
+    }
+
+    /** 粉丝(0)/关注(1) 列表：默认查当前用户，传入 user 可查他人。 */
+    fun openFollow(tab: Int, user: String? = null) {
+        _ui.update { it.copy(followTab = tab, followUser = user) }
+        loadFollow()
+    }
+    fun setFollowTab(tab: Int) {
+        if (_ui.value.followTab == tab) return
+        _ui.update { it.copy(followTab = tab) }
+        loadFollow()
+    }
+    fun loadFollow() = viewModelScope.launch {
+        val st = _ui.value
+        _ui.update { it.copy(followLoading = true) }
+        val list = api.followList(st.followUser, st.followTab == 1)
+        _ui.update { it.copy(followLoading = false, followList = list) }
     }
 
     /** 乐观更新：点一下即变色，失败回滚并提示。 */

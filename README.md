@@ -164,3 +164,10 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 上一版只修了异步位置与 `onDragCancel`，但 `.pointerInput(slots)` 的 key 只有 `slots`，手势闭包会一直持有**首次组合时**的 `selected` 与 `onSelect` 快照。首次组合在 `home`（selected=0），之后点到「设置」时 `pointerInput` 并不会重启，闭包里的 `selected` 永远等于 0。于是从设置滑回「我的」时 `target=0`，`target != selected` 判成 false，只把胶囊动画吸附到 0 槽，却**不调用 `onSelect`**，页面保持在设置——正是「胶囊过去了、页面没过去、还得手动点一下」。
 
 修复：`onSelect` 用 `rememberUpdatedState` 包装，闭包内读到的始终是当前 lambda；`settle()` 改为无条件 `currentOnSelect(target)`（`onSelect` 内部对同值幂等），并自己启动 `pos.animateTo(target)`，不再依赖 `LaunchedEffect(selected)` 的触发时机，也不再用闭包内过期的 `selected` 做相等判定。
+
+### 粉丝 / 关注列表
+
+- 新增 `GET /user/followers`、`/user/following`，以及 `/users/{user}/...` 便于查看他人；解析为 `User` 列表（头像、昵称、简介、主页链接）。
+- 新页面 `FollowListScreen`：一个分组框内两格矢量分段（粉丝 / 关注，各带资料条总数），用户行展示圆形头像、login、姓名或简介，点击在应用内网页会话打开其 GitHub 主页；右上角单一刷新入口。
+- 主页资料条右侧新增矢量入口进入该页，默认落在「粉丝」；切换分段会重新拉取，不跳回顶部。
+- 同时修复 Dock 手势闭包快照问题：`pointerInput(slots)` 不随 selected/onSelect 重启，闭包持有首次组合的 `selected=0`，导致滑回「我的」时只吸附胶囊、不调用切页回调；改用 `rememberUpdatedState` 且松手无条件切页。

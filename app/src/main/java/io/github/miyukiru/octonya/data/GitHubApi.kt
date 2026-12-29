@@ -66,6 +66,13 @@ interface GitHubApi {
                                                                @Path("repo") r: String): retrofit2.Response<Unit>
     /** 通知 subject 详情：url 来自 /notifications 的 subject.url，直接原样请求。 */
     @GET suspend fun subject(@Url url: String): com.google.gson.JsonObject
+    /** 当前用户的粉丝 / 关注列表（也可查指定用户）。 */
+    @GET("user/followers") suspend fun followers(@Query("per_page") n: Int = 100): List<User>
+    @GET("user/following") suspend fun following(@Query("per_page") n: Int = 100): List<User>
+    @GET("users/{user}/followers") suspend fun userFollowers(@Path("user") user: String,
+                                                              @Query("per_page") n: Int = 100): List<User>
+    @GET("users/{user}/following") suspend fun userFollowing(@Path("user") user: String,
+                                                              @Query("per_page") n: Int = 100): List<User>
     @GET("notifications") suspend fun notifications(@Query("all") all: Boolean = false,
                                                     @Query("per_page") n: Int = 50): List<Notification>
 }

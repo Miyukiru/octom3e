@@ -70,6 +70,8 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     }
+                    // 统计行右侧矢量按钮：进入粉丝 / 关注列表
+                    ShellIconButton(M3EIconGlyph.FAVORITE) { vm.openFollow(0); nav("follow") }
                 }
                 ShellGroupDivider()
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),

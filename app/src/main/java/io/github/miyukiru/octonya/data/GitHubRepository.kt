@@ -48,6 +48,10 @@ class GitHubRepository {
     suspend fun subject(url: String): com.google.gson.JsonObject? =
         runCatching { api.subject(url) }.getOrNull()
     suspend fun starred(): List<StarredEntry> = api.starred()
+    suspend fun followList(user: String?, following: Boolean): List<User> = runCatching {
+        if (user.isNullOrBlank()) if (following) api.following() else api.followers()
+        else if (following) api.userFollowing(user) else api.userFollowers(user)
+    }.getOrDefault(emptyList())
     suspend fun isStarred(o: String, r: String): Boolean = runCatching { api.isStarred(o, r).isSuccessful }.getOrDefault(false)
     suspend fun star(o: String, r: String) = api.star(o, r)
     suspend fun unstar(o: String, r: String) = api.unstar(o, r)
