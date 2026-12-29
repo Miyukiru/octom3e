@@ -27,8 +27,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
@@ -51,6 +52,7 @@ data class IdeLine(
  * IDE 风格全屏编辑器：标签栏 → 行号槽 + 代码区 → 状态栏。
  * 行号与代码行同处一个 Row，天然对齐；整体横向滚动，纵向滚动独立。
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun IdeEditor(
     fileName: String,
@@ -71,9 +73,9 @@ fun IdeEditor(
     val baseSize = MaterialTheme.typography.labelMedium.fontSize
     val lineHeight = (22.dp * fontScale).coerceAtLeast(18.dp)
     val pinch = Modifier.pointerInput(Unit) {
-        awaitPointerEventScope {
+        awaitEachGesture {
             var prev = 0f
-            while (true) {
+            do {
                 val e = awaitPointerEvent(PointerEventPass.Initial)
                 val down = e.changes.filter { it.pressed }
                 if (down.size >= 2) {
@@ -85,7 +87,7 @@ fun IdeEditor(
                     // 只在多指时消费，单指滚动交还给 verticalScroll / horizontalScroll
                     e.changes.forEach { it.consume() }
                 } else prev = 0f
-            }
+            } while (down.any { it.pressed })
         }
     }
     Column(modifier.fillMaxSize().background(editorBg)) {
