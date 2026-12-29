@@ -1,0 +1,85 @@
+package io.github.miyukiru.octonya.data
+
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.Interceptor
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONObject
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import java.util.concurrent.TimeUnit
+
+class GitHubRepository {
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(20, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor(Interceptor { chain ->
+            val req = chain.request().newBuilder()
+                .header("Accept", "application/vnd.github+json")
+                .header("X-GitHub-Api-Version", "2022-11-28")
+                .apply { TokenCache.token?.let { header("Authorization", "Bearer $it") } }
+                .build()
+            chain.proceed(req)
+        }).build()
+
+    private val api: GitHubApi = Retrofit.Builder().baseUrl("https://api.github.com/")
+        .client(client).addConverterFactory(GsonConverterFactory.create()).build()
+        .create(GitHubApi::class.java)
+
+    suspend fun me() = api.me()
+    suspend fun updateUser(body: Map<String, String?>) = api.updateUser(body)
+    suspend fun myRepos() = api.myRepos()
+    suspend fun search(q: String) = api.searchRepositories(q)
+    suspend fun repository(o: String, r: String) = api.repository(o, r)
+    suspend fun issues(o: String, r: String) = api.issues(o, r)
+    suspend fun pulls(o: String, r: String) = api.pulls(o, r)
+    suspend fun commits(o: String, r: String) = api.commits(o, r)
+    suspend fun releases(o: String, r: String) = api.releases(o, r)
+    suspend fun notifications() = api.notifications()
+    suspend fun prFiles(o: String, r: String, n: Int) = api.prFiles(o, r, n)
+    suspend fun commitFiles(o: String, r: String, sha: String) = api.commitDetail(o, r, sha).files
+    suspend fun tree(o: String, r: String, branch: String) = api.tree(o, r, branch)
+
+    suspend fun readme(o: String, r: String): String? = runCatching {
+        val raw = api.readme(o, r)
+        if (raw.encoding == "base64") decode(raw.content) else raw.content
+    }.getOrNull()
+
+    /** contents 对目录返回数组、对单文件返回对象；分别用两个端点解析，避免 Gson 类型冲突。 */
+    suspend fun directory(o: String, r: String, path: String, ref: String): List<Content> =
+        runCatching { api.contents(o, r, path, ref) }.getOrDefault(emptyList())
+
+    suspend fun file(o: String, r: String, path: String, ref: String): String? = runCatching {
+        val resp = api.fileContent(o, r, path, ref)
+        if (resp.encoding == "base64") decode(resp.content) else resp.content
+    }.getOrNull()
+
+    private fun decode(s: String): String = String(Base64.decode(s.replace("\n", ""), Base64.DEFAULT))
+
+    /** OAuth Device Flow：GitHub 是 form-encoded，且要求 Accept: application/json。 */
+    suspend fun deviceCode(clientId: String, scope: String = "repo read:user notifications"): DeviceCode =
+        withContext(Dispatchers.IO) {
+            val body = FormBody.Builder().add("client_id", clientId).add("scope", scope).build()
+            val req = Request.Builder().url("https://github.com/login/device/code")
+                .post(body).header("Accept", "application/json").build()
+            client.newCall(req).execute().use { res ->
+                val j = JSONObject(res.body!!.string())
+                if (!res.isSuccessful) throw IllegalStateException(j.optString("error_description", j.optString("error", "请求失败")))
+                DeviceCode(j.getString("device_code"), j.getString("user_code"),
+                    j.getString("verification_uri"), j.optInt("expires_in", 900), j.optInt("interval", 5))
+            }
+        }
+
+    suspend fun pollDeviceToken(clientId: String, deviceCode: String): String? = withContext(Dispatchers.IO) {
+        val body = FormBody.Builder().add("client_id", clientId).add("device_code", deviceCode)
+            .add("grant_type", "urn:ietf:params:oauth:grant-type:device_code").build()
+        val req = Request.Builder().url("https://github.com/login/oauth/token")
+            .post(body).header("Accept", "application/json").build()
+        client.newCall(req).execute().use { res ->
+            val j = JSONObject(res.body!!.string())
+            j.optString("access_token", "").takeIf { it.isNotBlank() }
+        }
+    }
+}

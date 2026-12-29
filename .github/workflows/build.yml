@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths-ignore:
       - 'apk/**'
+      - 'ci-logs/**'
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -34,7 +35,9 @@ jobs:
         run: gradle wrapper --gradle-version 8.7 --distribution-type bin
 
       - name: Assemble debug APK
-        run: ./gradlew assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -44,6 +47,17 @@ jobs:
           if-no-files-found: error
 
       # 同步把 APK 放进仓库，便于直接下载安装；[skip ci] + paths-ignore 防止循环构建
+      - name: Publish build log
+        if: always()
+        run: |
+          mkdir -p ci-logs
+          cp build.log ci-logs/build.log 2>/dev/null || echo "no log" > ci-logs/build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add ci-logs/build.log
+          git diff --cached --quiet || git commit -m "ci: build log [skip ci]"
+          git push origin HEAD:main || true
+
       - name: Publish APK to repo
         if: success()
         run: |

@@ -1,0 +1,192 @@
+package io.github.miyukiru.octonya.data
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class UiState(
+    val settings: AppSettings = AppSettings(),
+    val user: User? = null, val repos: List<Repo> = emptyList(),
+    val searchQuery: String = "", val searchResults: List<Repo> = emptyList(),
+    val notifications: List<Notification> = emptyList(),
+    val loading: Boolean = false, val error: String? = null,
+    val selectedRepo: Repo? = null,
+    val issues: List<Issue> = emptyList(), val pulls: List<PullRequest> = emptyList(),
+    val commits: List<Commit> = emptyList(), val releases: List<Release> = emptyList(),
+    val readme: String? = null, val tree: List<TreeItem> = emptyList(),
+    val treePath: String = "",
+    val fileContent: String? = null, val filePath: String = "", val fileDownloadUrl: String? = null,
+    val diffFiles: List<DiffFile> = emptyList(), val diffTitle: String = "",
+    val deviceCode: DeviceCode? = null, val devicePending: Boolean = false,
+    val showAbout: Boolean = false, val profileEditing: Boolean = false
+)
+
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = SettingsStore(app)
+    private val api = GitHubRepository()
+    private val _ui = MutableStateFlow(UiState())
+    val ui: StateFlow<UiState> = _ui.asStateFlow()
+    private var lastToken: String? = null
+    private var deviceJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            store.settings.collect { s ->
+                TokenCache.token = s.token
+                val fresh = s.token != lastToken
+                lastToken = s.token
+                _ui.update { it.copy(settings = s, showAbout = it.showAbout || (!s.aboutShown)) }
+                if (fresh && !s.token.isNullOrBlank()) loadHome()
+            }
+        }
+    }
+
+    private fun err(e: Throwable) = _ui.update { it.copy(loading = false, error = e.message ?: "请求失败") }
+    fun clearError() = _ui.update { it.copy(error = null) }
+
+    // ---- 登录 ----
+    fun login(token: String) = viewModelScope.launch {
+        val t = token.trim()
+        if (t.isBlank()) { _ui.update { it.copy(error = "令牌不能为空") }; return@launch }
+        store.setToken(t)
+    }
+    fun logout() = viewModelScope.launch {
+        store.setToken(null)
+        _ui.update { UiState(settings = it.settings.copy(token = null, aboutShown = true)) }
+    }
+
+    /** OAuth Device Flow：取码 → 展示 user_code → 按 interval 轮询直到拿到 access_token。 */
+    fun deviceLogin(clientId: String) = viewModelScope.launch {
+        if (clientId.isBlank()) { _ui.update { it.copy(error = "请先填写 OAuth App 的 Client ID") }; return@launch }
+        store.setClientId(clientId)
+        _ui.update { it.copy(devicePending = true, error = null) }
+        runCatching { api.deviceCode(clientId) }
+            .onSuccess { code ->
+                _ui.update { it.copy(deviceCode = code) }
+                deviceJob?.cancel()
+                deviceJob = viewModelScope.launch {
+                    val deadline = System.currentTimeMillis() + code.expires_in * 1000L
+                    while (System.currentTimeMillis() < deadline) {
+                        delay(code.interval.coerceAtLeast(5) * 1000L)
+                        val tok = runCatching { api.pollDeviceToken(clientId, code.device_code) }.getOrNull()
+                        if (!tok.isNullOrBlank()) {
+                            store.setToken(tok)
+                            _ui.update { it.copy(deviceCode = null, devicePending = false) }
+                            return@launch
+                        }
+                    }
+                    _ui.update { it.copy(devicePending = false, error = "设备码已过期，请重试") }
+                }
+            }
+            .onFailure { e -> _ui.update { it.copy(devicePending = false) }; err(e) }
+    }
+    fun cancelDevice() { deviceJob?.cancel(); _ui.update { it.copy(deviceCode = null, devicePending = false) } }
+
+    // ---- 设置 ----
+    fun setTheme(v: String) = viewModelScope.launch { store.setTheme(v) }
+    fun setCustom(p: String, b: String, s: String, a: String) =
+        viewModelScope.launch { store.setCustom(p, b, s, a) }
+    fun setBackgroundImage(v: String?) = viewModelScope.launch { store.setBackgroundImage(v) }
+    fun setScale(v: Float) = viewModelScope.launch { store.setScale(v) }
+    fun setSyntax(v: String) = viewModelScope.launch { store.setSyntax(v) }
+    fun setExpressive(v: Boolean) = viewModelScope.launch { store.setExpressive(v) }
+    fun setIcon(v: Int) = viewModelScope.launch { store.setIcon(v) }
+    fun setMirror(v: String) = viewModelScope.launch { store.setMirror(v) }
+    fun setMirrorCustom(v: String) = viewModelScope.launch { store.setMirrorCustom(v) }
+    fun dismissAbout() = viewModelScope.launch {
+        store.setAboutShown(true); _ui.update { it.copy(showAbout = false) }
+    }
+    fun showAbout() = _ui.update { it.copy(showAbout = true) }
+
+    // ---- 主页 ----
+    fun refresh() = loadHome()
+    private fun loadHome() {
+        viewModelScope.launch {
+            _ui.update { it.copy(loading = true) }
+            runCatching {
+                val u = api.me(); val r = api.myRepos(); val n = api.notifications()
+                Triple(u, r, n)
+            }.onSuccess { (u, r, n) ->
+                _ui.update { it.copy(loading = false, user = u, repos = r, notifications = n) }
+            }.onFailure(::err)
+        }
+    }
+
+    fun updateProfile(fields: Map<String, String?>) = viewModelScope.launch {
+        runCatching { api.updateUser(fields) }
+            .onSuccess { u -> _ui.update { it.copy(user = u, profileEditing = false) } }
+            .onFailure(::err)
+    }
+
+    // ---- 搜索 / 通知 ----
+    fun onSearchQueryChange(v: String) = _ui.update { it.copy(searchQuery = v) }
+    fun search() = viewModelScope.launch {
+        val q = _ui.value.searchQuery.trim(); if (q.isBlank()) return@launch
+        _ui.update { it.copy(loading = true) }
+        runCatching { api.search(q) }.onSuccess { r ->
+            _ui.update { it.copy(loading = false, searchResults = r.items) }
+        }.onFailure(::err)
+    }
+    fun loadNotifications() = viewModelScope.launch {
+        runCatching { api.notifications() }.onSuccess { n -> _ui.update { it.copy(notifications = n) } }.onFailure(::err)
+    }
+
+    // ---- 仓库详情 ----
+    fun openRepo(repo: Repo) {
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }; val r = repo.name
+        _ui.update { it.copy(selectedRepo = repo, treePath = "") }
+        viewModelScope.launch {
+            _ui.update { it.copy(loading = true) }
+            val readme = api.readme(o, r)
+            val issues = runCatching { api.issues(o, r) }.getOrDefault(emptyList())
+            val pulls = runCatching { api.pulls(o, r) }.getOrDefault(emptyList())
+            val commits = runCatching { api.commits(o, r) }.getOrDefault(emptyList())
+            val releases = runCatching { api.releases(o, r) }.getOrDefault(emptyList())
+            val tree = runCatching { api.tree(o, r, repo.defaultBranch).tree }.getOrDefault(emptyList())
+            _ui.update { it.copy(loading = false, readme = readme, issues = issues, pulls = pulls,
+                commits = commits, releases = releases, tree = tree) }
+        }
+    }
+    fun closeRepo() = _ui.update { it.copy(selectedRepo = null) }
+
+    fun openTreePath(path: String) = _ui.update { it.copy(treePath = path) }
+
+    /** 代码预览：文件路径 → base64 内容 → 语法高亮 + 等宽字体渲染，同时给出下载地址。 */
+    fun openFile(path: String) {
+        val repo = _ui.value.selectedRepo ?: return
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        _ui.update { it.copy(filePath = path, fileContent = null,
+            fileDownloadUrl = "https://raw.githubusercontent.com/$o/${repo.name}/${repo.defaultBranch}/$path") }
+        viewModelScope.launch {
+            val txt = api.file(o, repo.name, path, repo.defaultBranch)
+            _ui.update { it.copy(fileContent = txt ?: "（二进制或无法解码的文件）") }
+        }
+    }
+
+    /** diff 渲染：PR files 或 commit files 共用一个页面。 */
+    fun openPrDiff(pr: PullRequest) {
+        val repo = _ui.value.selectedRepo ?: return
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        _ui.update { it.copy(diffTitle = "PR #${pr.number} ${pr.title}", diffFiles = emptyList()) }
+        viewModelScope.launch {
+            val f = runCatching { api.prFiles(o, repo.name, pr.number) }.getOrDefault(emptyList())
+            _ui.update { it.copy(diffFiles = f) }
+        }
+    }
+    fun openCommitDiff(c: Commit) {
+        val repo = _ui.value.selectedRepo ?: return
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        _ui.update { it.copy(diffTitle = "提交 ${c.sha.take(7)}", diffFiles = emptyList()) }
+        viewModelScope.launch {
+            val f = runCatching { api.commitFiles(o, repo.name, c.sha) }.getOrDefault(emptyList())
+            _ui.update { it.copy(diffFiles = f) }
+        }
+    }
+}

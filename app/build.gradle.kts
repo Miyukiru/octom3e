@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "io.github.miyukiru.octom3e"
+    namespace = "io.github.miyukiru.octonya"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "io.github.miyukiru.octom3e" // io.github.<用户名小写>.<项目名小写>
+        applicationId = "io.github.miyukiru.octonya" // io.github.<用户名小写>.<项目名小写>
         minSdk = 26
         targetSdk = 34
         versionCode = 1

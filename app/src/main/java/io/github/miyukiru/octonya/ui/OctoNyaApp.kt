@@ -1,0 +1,107 @@
+package io.github.miyukiru.octonya.ui
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.miyukiru.octonya.data.MainViewModel
+import io.github.miyukiru.octonya.theme.M3ETheme
+import io.github.miyukiru.octonya.theme.SyntaxPreset
+import io.github.miyukiru.octonya.theme.ThemePreset
+import io.github.miyukiru.octonya.theme.customTokens
+import io.github.miyukiru.octonya.ui.components.M3EFab
+import io.github.miyukiru.octonya.ui.components.M3EFloatingBar
+import io.github.miyukiru.octonya.ui.components.M3EIcon
+import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import io.github.miyukiru.octonya.ui.components.M3ESnackbar
+import io.github.miyukiru.octonya.util.IconSwitcher
+
+private data class Tab(val route: String, val label: String, val glyph: M3EIconGlyph)
+private val TABS = listOf(
+    Tab("home", "我的", M3EIconGlyph.HOME), Tab("search", "搜索", M3EIconGlyph.SEARCH),
+    Tab("notifications", "通知", M3EIconGlyph.NOTIFICATIONS), Tab("settings", "设置", M3EIconGlyph.SETTINGS))
+
+@Composable
+fun OctoNyaApp(vm: MainViewModel) {
+    val state by vm.ui.collectAsStateWithLifecycle()
+    val s = state.settings
+    val ctx = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+    var route by remember { mutableStateOf("home") }
+    val stack = remember { mutableListOf<String>() }
+
+    fun nav(to: String) { if (route != to) { stack.add(route); route = to } }
+    fun back() { route = stack.removeLastOrNull() ?: "home" }
+
+    LaunchedEffect(s.iconPreset) { IconSwitcher.apply(ctx, s.iconPreset) }
+    LaunchedEffect(state.error) { state.error?.let { snackbar.showSnackbar(it); vm.clearError() } }
+
+    M3ETheme(
+        preset = ThemePreset.of(s.themeId),
+        custom = customTokens(s.customPrimary, s.customBackground, s.customSurface, s.customAccent),
+        syntax = SyntaxPreset.of(s.syntaxId),
+        expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage) {
+
+        if (state.showAbout) AboutDialog(onDismiss = vm::dismissAbout)
+
+        if (s.token == null) {
+            LoginScreen(vm = vm, state = state)
+            return@M3ETheme
+        }
+
+        val mainTab = TABS.any { it.route == route }
+        Box(Modifier.fillMaxSize()) {
+            // 内容层：底部留出悬浮栏空间
+            Box(Modifier.fillMaxSize().padding(bottom = if (mainTab) 92.dp else 0.dp)) {
+                when (route) {
+                    "home" -> HomeScreen(vm, state, ::nav)
+                    "search" -> SearchScreen(vm, state, ::nav)
+                    "notifications" -> NotificationsScreen(vm, state)
+                    "settings" -> SettingsScreen(vm, state)
+                    "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)
+                    "file" -> FilePreviewScreen(vm, state, ::back)
+                    "diff" -> DiffScreen(vm, state, ::back)
+                    "profile" -> ProfileEditScreen(vm, state, ::back)
+                }
+            }
+            if (route == "home") M3EFab(
+                onClick = vm::refresh, glyph = M3EIconGlyph.REFRESH,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 96.dp))
+            if (mainTab) {
+                M3EFloatingBar(
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 16.dp, vertical = 16.dp)
+                        .fillMaxWidth()) {
+                    TABS.forEach { tab ->
+                        val selected = route == tab.route
+                        NavigationBarItem(
+                            selected = selected,
+                            onClick = { stack.clear(); route = tab.route },
+                            icon = { M3EIcon(tab.glyph, size = M3EIconSize.NAV, active = selected,
+                                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface) },
+                            label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
+                            colors = NavigationBarItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)))
+                    }
+                }
+            }
+            SnackbarHost(snackbar, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (mainTab) 96.dp else 16.dp)) {
+                M3ESnackbar(it.visuals.message) }
+        }
+    }
+}

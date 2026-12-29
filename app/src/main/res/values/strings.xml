@@ -1,3 +1,7 @@
 <resources>
-    <string name="app_name">OctoM3E</string>
+    <string name="app_name">OctoNya</string>
+    <string name="icon_1">星纱猫 · 代码</string>
+    <string name="icon_2">夜影猫 · 终端</string>
+    <string name="icon_3">蝶结猫 · 甜点</string>
+    <string name="icon_4">章鱼猫 · 默认</string>
 </resources>

@@ -6,5 +6,5 @@
   MaterialTheme.colorScheme.background 绘制。
 -->
 <resources>
-    <style name="Theme.OctoM3E" parent="android:Theme.Material.NoActionBar" />
+    <style name="Theme.OctoNya" parent="android:Theme.Material.NoActionBar" />
 </resources>
