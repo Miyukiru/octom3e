@@ -62,15 +62,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun err(e: Throwable) = _ui.update { it.copy(loading = false, error = e.message ?: "请求失败") }
     fun clearError() = _ui.update { it.copy(error = null) }
 
-    // ---- 登录 ----
-    fun login(token: String) = viewModelScope.launch {
+    // ---- 登录与多账号 ----
+    /** 添加账号前先验证令牌并拉取用户名，作为账号显示名。 */
+    private suspend fun addAccount(token: String) {
         val t = token.trim()
-        if (t.isBlank()) { _ui.update { it.copy(error = "令牌不能为空") }; return@launch }
-        store.setToken(t)
+        if (t.isBlank()) { _ui.update { it.copy(error = "令牌不能为空") }; return }
+        val prev = TokenCache.token
+        TokenCache.token = t
+        val user = runCatching { api.me() }.getOrNull()
+        if (user == null) {
+            TokenCache.token = prev
+            _ui.update { it.copy(error = "令牌无效或网络不可用，账号未添加") }
+            return
+        }
+        store.addAccount(t, user.login.ifBlank { user.name.orEmpty() })
     }
+    fun login(token: String) = viewModelScope.launch { addAccount(token) }
+    fun switchAccount(id: String) = viewModelScope.launch {
+        if (id == _ui.value.settings.activeAccountId) return@launch
+        // 先清掉上一个账号的用户/仓库/通知，避免切换瞬间闪出旧账号内容
+        _ui.update { it.copy(user = null, repos = emptyList(), notifications = emptyList(),
+            starredRepos = emptyList(), starredIds = emptySet(), selectedRepo = null) }
+        store.switchAccount(id)
+    }
+    fun removeAccount(id: String) = viewModelScope.launch { store.removeAccount(id) }
     fun logout() = viewModelScope.launch {
-        store.setToken(null)
-        _ui.update { UiState(settings = it.settings.copy(token = null, aboutShown = true)) }
+        store.deactivate()
+        _ui.update { UiState(settings = it.settings.copy(token = null,
+            activeAccountId = null, aboutShown = true)) }
     }
 
     /** OAuth Device Flow：取码 → 展示 user_code → 按 interval 轮询直到拿到 access_token。 */
@@ -88,7 +107,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         delay(code.interval.coerceAtLeast(5) * 1000L)
                         val tok = runCatching { api.pollDeviceToken(clientId, code.device_code) }.getOrNull()
                         if (!tok.isNullOrBlank()) {
-                            store.setToken(tok)
+                            addAccount(tok)
                             _ui.update { it.copy(deviceCode = null, devicePending = false) }
                             return@launch
                         }

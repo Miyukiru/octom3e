@@ -6,6 +6,13 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import io.github.miyukiru.octonya.data.Account
+import io.github.miyukiru.octonya.ui.components.M3EField
+import io.github.miyukiru.octonya.ui.components.M3EIcon
+import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -29,7 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -42,7 +48,6 @@ import io.github.miyukiru.octonya.debug.DebugLog
 import io.github.miyukiru.octonya.theme.SyntaxPreset
 import io.github.miyukiru.octonya.theme.ThemePreset
 import io.github.miyukiru.octonya.ui.components.M3EChip
-import io.github.miyukiru.octonya.ui.components.M3EField
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.CapsuleScaleSlider
@@ -52,7 +57,8 @@ import io.github.miyukiru.octonya.ui.shell.ShellIconAction
 import io.github.miyukiru.octonya.ui.shell.SyntaxPreviewPanel
 import io.github.miyukiru.octonya.ui.shell.ThemePreviewPanel
 import io.github.miyukiru.octonya.ui.shell.ShellGroup
-import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellIconButton
+import io.github.miyukiru.octonya.ui.shell.ShellIconButtonDivider
 import io.github.miyukiru.octonya.ui.shell.ShellListRow
 import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
@@ -70,6 +76,8 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
     var ca by remember { mutableStateOf(s.customAccent) }
     var mirrorCustom by remember { mutableStateOf(s.mirrorCustom) }
     var confirmLogout by remember { mutableStateOf(false) }
+    var showAddAccount by remember { mutableStateOf(false) }
+    var newToken by remember { mutableStateOf("") }
     var localScale by remember(s.scale) { mutableStateOf(s.scale) }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -213,6 +221,23 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
             }
         }
 
+        item { ShellSectionLabel("多账号", trailing = "${s.accounts.size} 个") }
+        item {
+            ShellGroup {
+                if (s.accounts.isEmpty()) {
+                    ShellListRow("还没有添加账号", subtitle = "添加后可在此一键切换",
+                        glyph = M3EIconGlyph.PERSON)
+                } else s.accounts.forEachIndexed { i, acc ->
+                    if (i > 0) ShellGroupDivider()
+                    AccountRow(acc, current = acc.id == s.activeAccountId,
+                        onSwitch = { vm.switchAccount(acc.id) },
+                        onRemove = { vm.removeAccount(acc.id) })
+                }
+                ShellGroupDivider()
+                ShellListRow("添加账号", subtitle = "粘贴访问令牌或 OAuth 设备码登录所得 token",
+                    glyph = M3EIconGlyph.ADD, onClick = { showAddAccount = true })
+            }
+        }
         item { ShellSectionLabel("账号与关于") }
         item {
             ShellGroup {
@@ -220,16 +245,39 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                     Text("@${state.user?.login ?: "未加载"}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    ShellButton("GitHub 网页登录 / 网页会话", {
-                        vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录")
-                    }, Modifier.fillMaxWidth(), glyph = M3EIconGlyph.LOGIN)
-                    ShellButton("关于软件 / 开源声明", vm::showAbout, Modifier.fillMaxWidth(),
-                        glyph = M3EIconGlyph.INFO)
-                    ShellButton("退出登录", { confirmLogout = true }, Modifier.fillMaxWidth(),
-                        filled = false, glyph = M3EIconGlyph.LOGOUT)
                 }
+                ShellGroupDivider()
+                ShellListRow("GitHub 网页登录 / 网页会话",
+                    subtitle = "应用内网页会话，用于改头像等网页设置",
+                    glyph = M3EIconGlyph.LOGIN,
+                    onClick = { vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录") })
+                ShellGroupDivider()
+                ShellListRow("关于软件 / 开源声明", glyph = M3EIconGlyph.INFO,
+                    onClick = vm::showAbout)
+                ShellGroupDivider()
+                ShellListRow("退出登录", subtitle = "清除当前令牌，已保存账号仍可切回",
+                    glyph = M3EIconGlyph.LOGOUT, onClick = { confirmLogout = true })
             }
         }
+    }
+    if (showAddAccount) AppSheet(title = "添加账号",
+        onDismiss = { showAddAccount = false },
+        bottomBar = {
+            SheetActionRow(listOf(
+                Triple("取消", M3EIconGlyph.CLOSE) { showAddAccount = false },
+                Triple("添加并切换", M3EIconGlyph.CHECK) {
+                    if (newToken.isNotBlank()) { vm.login(newToken); newToken = "" }
+                    showAddAccount = false
+                }
+            ))
+        }) {
+        Text("粘贴 GitHub 个人访问令牌（PAT），或 OAuth Device Flow 登录拿到的 access_token。"
+            + "会先校验令牌并读取用户名，令牌仅保存在本机。",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f))
+        Spacer(Modifier.height(12.dp))
+        M3EField(newToken, { newToken = it }, "访问令牌", Modifier.fillMaxWidth(),
+            leadingGlyph = M3EIconGlyph.LOGIN)
     }
     if (confirmLogout) AppSheet(title = "退出登录？", onDismiss = { confirmLogout = false },
         bottomBar = {
@@ -261,5 +309,33 @@ private fun Chips(items: List<Pair<String, String>>, current: String,
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.forEach { (id, label) -> M3EChip(label, current == id, { onSelect(id) }, glyph = glyph) }
+    }
+}
+
+/** 账号行：左侧矢量头像、当前账号勾选、右侧矢量移除，统一在分组框内。 */
+@Composable
+private fun AccountRow(acc: Account, current: Boolean,
+                       onSwitch: () -> Unit, onRemove: () -> Unit) {
+    Row(Modifier.fillMaxWidth()
+        .clip(MaterialTheme.shapes.small)
+        .clickable(onClick = onSwitch)
+        .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center) {
+            M3EIcon(if (current) M3EIconGlyph.CHECK_CIRCLE else M3EIconGlyph.PERSON,
+                size = M3EIconSize.LABEL, tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("@${acc.login}", style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.W600, maxLines = 1,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text(if (current) "当前账号 · 点击其他账号可切换" else "点击切换到此账号",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        }
+        ShellIconButton(M3EIconGlyph.DELETE, onClick = onRemove)
     }
 }

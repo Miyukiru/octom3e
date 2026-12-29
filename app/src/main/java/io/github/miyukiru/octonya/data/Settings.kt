@@ -11,12 +11,17 @@ import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.google.gson.Gson
+import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
 private val Context.ds: DataStore<Preferences> by preferencesDataStore(name = "octonya")
+
+/** 一个已添加的 GitHub 账号。token 仅存本机 DataStore，不上传。 */
+data class Account(val id: String = "", val login: String = "", val token: String = "")
 
 data class AppSettings(
     val token: String? = null,
@@ -31,7 +36,8 @@ data class AppSettings(
     val mirrorId: String = "direct", val mirrorCustom: String = "",
     val deviceClientId: String = "",
     val aboutShown: Boolean = false,
-    val lightMode: Boolean = false
+    val lightMode: Boolean = false,
+    val accounts: List<Account> = emptyList(), val activeAccountId: String? = null
 )
 
 class SettingsStore(private val context: Context) {
@@ -52,11 +58,26 @@ class SettingsStore(private val context: Context) {
         private val CLIENT_ID = stringPreferencesKey("device_client_id")
         private val ABOUT_SHOWN = booleanPreferencesKey("about_shown")
         private val LIGHT_MODE = booleanPreferencesKey("light_mode")
+        private val ACCOUNTS = stringPreferencesKey("accounts")
+        private val ACTIVE_ACCOUNT = stringPreferencesKey("active_account")
+        private val gson = Gson()
+        private val accountListType = object : TypeToken<List<Account>>() {}.type
+
+        private fun decode(raw: String?): List<Account> = runCatching {
+            gson.fromJson<List<Account>>(raw ?: "", accountListType) ?: emptyList()
+        }.getOrDefault(emptyList())
     }
 
     val settings: Flow<AppSettings> = context.ds.data
         .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-        .map { p -> AppSettings(
+        .map { p ->
+            // 老版本只有单个 token：首次读取时无缝迁移为第一个账号，不丢登录态
+            val accounts = decode(p[ACCOUNTS]).ifEmpty {
+                p[TOKEN]?.takeIf { it.isNotBlank() }?.let {
+                    listOf(Account(id = "legacy", login = "账号 1", token = it))
+                } ?: emptyList()
+            }
+            AppSettings(
             token = p[TOKEN], themeId = p[THEME] ?: "catppuccin",
             customPrimary = p[CP] ?: "#cba6f7", customBackground = p[CB] ?: "#1e1e2e",
             customSurface = p[CS] ?: "#181825", customAccent = p[CA] ?: "#94e2d5",
@@ -64,11 +85,41 @@ class SettingsStore(private val context: Context) {
             syntaxId = p[SYNTAX] ?: "one_dark_pro", expressive = p[EXPRESSIVE] ?: false,
             iconPreset = p[ICON] ?: 5, mirrorId = p[MIRROR] ?: "direct",
             mirrorCustom = p[MIRROR_CUSTOM] ?: "", deviceClientId = p[CLIENT_ID] ?: "",
-            aboutShown = p[ABOUT_SHOWN] ?: false, lightMode = p[LIGHT_MODE] ?: false) }
+            aboutShown = p[ABOUT_SHOWN] ?: false, lightMode = p[LIGHT_MODE] ?: false,
+            accounts = accounts, activeAccountId = p[ACTIVE_ACCOUNT] ?: accounts.firstOrNull()?.id) }
 
     private suspend fun edit(block: MutablePreferences.() -> Unit) { context.ds.edit { it.block() } }
 
     suspend fun setToken(v: String?) = edit { if (v == null) remove(TOKEN) else set(TOKEN, v) }
+
+    /** 添加账号并立即切换过去；同时写 TOKEN 以复用现有的「token 变化即刷新」链路。 */
+    suspend fun addAccount(token: String, login: String): Account {
+        val acc = Account(id = "acc_" + System.currentTimeMillis() + "_" + token.take(6).hashCode(),
+            login = login.ifBlank { "未命名账号" }, token = token)
+        edit {
+            val list = decode(this[ACCOUNTS]).filterNot { it.token == token } + acc
+            set(ACCOUNTS, gson.toJson(list))
+            set(ACTIVE_ACCOUNT, acc.id)
+            set(TOKEN, token)
+        }
+        return acc
+    }
+    suspend fun switchAccount(id: String) = edit {
+        val acc = decode(this[ACCOUNTS]).firstOrNull { it.id == id } ?: return@edit
+        set(ACTIVE_ACCOUNT, id)
+        set(TOKEN, acc.token)
+    }
+    suspend fun removeAccount(id: String) = edit {
+        val list = decode(this[ACCOUNTS]).filterNot { it.id == id }
+        set(ACCOUNTS, gson.toJson(list))
+        if (this[ACTIVE_ACCOUNT] == id) {
+            val next = list.firstOrNull()
+            if (next == null) { remove(ACTIVE_ACCOUNT); remove(TOKEN) }
+            else { set(ACTIVE_ACCOUNT, next.id); set(TOKEN, next.token) }
+        }
+    }
+    /** 退出登录：只清当前令牌与激活态，保留账号列表便于切回。 */
+    suspend fun deactivate() = edit { remove(TOKEN); remove(ACTIVE_ACCOUNT) }
     suspend fun setTheme(v: String) = edit { set(THEME, v) }
     suspend fun setCustom(p: String, b: String, s: String, a: String) =
         edit { set(CP, p); set(CB, b); set(CS, s); set(CA, a) }
