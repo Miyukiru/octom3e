@@ -15,6 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.miyukiru.octonya.debug.DebugLog
 import io.github.miyukiru.octonya.ui.components.M3EChip
 import io.github.miyukiru.octonya.ui.components.M3EDialog
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
@@ -22,6 +23,7 @@ import io.github.miyukiru.octonya.ui.components.M3EPillButton
 /** 参考 InkMark 的开源声明结构：首次启动展示，设置页可随时查阅。 */
 @Composable
 fun AboutDialog(onDismiss: () -> Unit) {
+    DebugLog.d("AboutDialog compose")
     var page by remember { mutableStateOf(0) }
     val titles = listOf("开源声明", "开发者", "隐私", "致谢")
     M3EDialog(

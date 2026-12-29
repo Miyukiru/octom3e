@@ -60,3 +60,10 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 启动检查点写入 Logcat（tag `OctoNya`）与 `filesDir/octonya_debug.log`：Application.onCreate → MainActivity.onCreate → setContent → ViewModel.init → settings 读取 → M3ETheme → LoginScreen。
 - 全局 `Thread.setDefaultUncaughtExceptionHandler` 捕获崩溃，把设备信息、启动检查点与完整堆栈写入 `filesDir/crash_log.txt`；**下次启动自动弹出「上次启动崩溃报告」**，可一键复制或分享，无需 adb。
 - 图标别名切换只在设置页由用户主动触发时执行，启动期不再调用 `setComponentEnabledSetting`。
+
+### 崩溃诊断增强（原生层）
+
+- 崩溃捕获写在 `OctoNyaApplication`，`MainActivity.onCreate` 在 `setContent` **之前**用平台 `AlertDialog` + 可选中 `TextView` 展示上次崩溃堆栈，提供「复制全文 / 分享 / 清除并继续」，完全不经过 Compose，即使 Compose 组合阶段崩溃也能拿到日志。
+- 若存在崩溃记录，默认进入**安全模式页**（纯 Compose 文本，不加载图标字体、DataStore、主题），点「进入应用」才加载完整界面。
+- 启动检查点覆盖到 `LoginScreen` / `AboutDialog` / `M3EIcon`（含字体资源 id），崩溃报告里能看到最后执行到的组件。
+- 图标字体改为**静态实例化的 Material Symbols 子集**（Rounded / Outlined 各约 10KB），不再依赖 Android 可变字体 `FontVariation` 加载路径，规避部分 ROM 的 Typeface 解析异常；active 态仍用 spring 动画。

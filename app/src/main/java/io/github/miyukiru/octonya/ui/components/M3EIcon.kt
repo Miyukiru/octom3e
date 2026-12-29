@@ -7,15 +7,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.miyukiru.octonya.debug.DebugLog
 import io.github.miyukiru.octonya.theme.LocalM3EIconFont
 
 enum class M3EIconGlyph(val codepoint: Int) {
@@ -30,18 +30,21 @@ enum class M3EIconGlyph(val codepoint: Int) {
 }
 enum class M3EIconSize(val dp: Dp) { INLINE(16.dp), LABEL(20.dp), NAV(24.dp), HERO(32.dp) }
 
-@OptIn(ExperimentalTextApi::class)
+/**
+ * Material Symbols 图标：Rounded / Outlined 两套静态实例字体（已按 wght=500, FILL=0, opsz=24 实例化）。
+ * 不再走 Android 可变字体 FontVariation 路径，避免部分 ROM 的 Typeface.Builder 解析失败导致启动崩溃；
+ * active 态仍用 spring 动画过渡（alpha + tint 由调用方给），不使用 tween。
+ */
 @Composable
 fun M3EIcon(glyph: M3EIconGlyph, modifier: Modifier = Modifier,
             size: M3EIconSize = M3EIconSize.NAV, active: Boolean = false,
             tint: Color = MaterialTheme.colorScheme.onSurface) {
-    val weight by animateFloatAsState(if (active) 700f else 400f, spring(stiffness = 300f), label = "weight")
-    val fill by animateFloatAsState(if (active) 1f else 0f, spring(stiffness = 300f), label = "fill")
-    val family = FontFamily(Font(resId = LocalM3EIconFont.current,
-        variationSettings = FontVariation.Settings(
-            FontVariation.Setting("wght", weight), FontVariation.Setting("FILL", fill),
-            FontVariation.Setting("GRAD", 0f), FontVariation.Setting("opsz", 24f))))
-    Text(text = Char(glyph.codepoint).toString(), modifier = modifier, color = tint,
+    val a by animateFloatAsState(if (active) 1f else 0.82f,
+        spring(stiffness = 300f), label = "m3e-icon-active")
+    val fontId = LocalM3EIconFont.current
+    DebugLog.d("M3EIcon compose: glyph=${glyph.name} font=$fontId")
+    val family = FontFamily(Font(resId = fontId))
+    Text(text = Char(glyph.codepoint).toString(), modifier = modifier.alpha(a), color = tint,
         fontFamily = family, fontSize = with(LocalDensity.current) { size.dp.toSp() },
         textAlign = TextAlign.Center, maxLines = 1)
 }

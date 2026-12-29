@@ -24,6 +24,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.miyukiru.octonya.data.MainViewModel
+import io.github.miyukiru.octonya.debug.DebugLog
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.ui.components.M3EChip
 import io.github.miyukiru.octonya.ui.components.M3EFeaturedContainer
@@ -36,6 +37,7 @@ import io.github.miyukiru.octonya.ui.components.M3ESnackbar
 
 @Composable
 fun LoginScreen(vm: MainViewModel, state: UiState) {
+    DebugLog.d("LoginScreen compose")
     val ctx = LocalContext.current
     var mode by remember { mutableStateOf(0) }
     var token by remember { mutableStateOf("") }

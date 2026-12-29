@@ -41,7 +41,7 @@ fun M3ETheme(
     DebugLog.d("M3ETheme: preset=$preset expressive=$expressive scale=$scale bg=${backgroundImage != null}")
     Crossfade(targetState = preset to custom, label = "m3e-theme", animationSpec = spring(stiffness = 300f)) { (p, c) ->
         val colors = if (p == ThemePreset.CUSTOM) c else p.tokens
-        val iconFont = if (p.roundedIcons) R.font.ms_rounded_var else R.font.ms_outlined_var
+        val iconFont = if (p.roundedIcons) R.font.ms_rounded_static else R.font.ms_outlined_static
         val shapes = if (expressive) M3EExpressiveShapes else M3EShapes
         val typography = if (expressive) M3EExpressiveTypography else M3ETypography
         val base = LocalDensity.current
