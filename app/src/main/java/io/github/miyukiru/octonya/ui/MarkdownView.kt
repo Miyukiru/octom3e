@@ -112,8 +112,6 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
     }
 }
 
-/** 徽章/远程图片：Coil + SVG 解码，img.shields.io 等 SVG 徽章可直接显示。 */
-@Composable
 /** README 里的相对图片路径（./docs/x.png、assets/logo.png）按仓库 raw 根补全。 */
 private fun resolveImageUrl(url: String, base: String): String {
     val u = url.trim().removePrefix("<").removeSuffix(">")
@@ -122,6 +120,8 @@ private fun resolveImageUrl(url: String, base: String): String {
     return base.trimEnd('/') + "/" + u.removePrefix("./").trimStart('/')
 }
 
+/** 徽章/远程图片：Coil + SVG 解码，img.shields.io 等 SVG 徽章可直接显示。 */
+@Composable
 private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
                         badge: Boolean = false) {
     val ctx = LocalContext.current

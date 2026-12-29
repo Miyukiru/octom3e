@@ -1,6 +1,8 @@
 package io.github.miyukiru.octonya.ui.shell
 
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -232,7 +234,7 @@ fun ShellDock(
                         // 跟手：把水平位移换算成槽位增量，snapTo 不走动画
                         val next = (pos.value + dx / slotPx)
                             .coerceIn(0f, (slots - 1).toFloat())
-                        pos.snapTo(next)
+                        scope.launch { pos.snapTo(next) }
                     })
             }) {
             // 阴影胶囊与每个图标槽共用同一套「248/slots」坐标系：
@@ -318,4 +320,3 @@ fun ShellIconAction(glyph: M3EIconGlyph, onClick: () -> Unit, modifier: Modifier
                     filled: Boolean = false) =
     ShellButton("", onClick, modifier.widthIn(min = 56.dp), filled, glyph)
 
-import kotlin.math.roundToInt
