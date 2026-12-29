@@ -16,14 +16,13 @@ import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
-import io.github.miyukiru.octonya.ui.shell.ShellButton
 import io.github.miyukiru.octonya.ui.shell.ShellGroup
 import io.github.miyukiru.octonya.ui.shell.ShellIconButton
 import io.github.miyukiru.octonya.ui.shell.ShellListRow
 import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 
-/** 历史 Star 收藏列表：GET /user/starred，按收藏时间倒序；可在此取消收藏。 */
+/** 历史 Star 收藏列表：GET /user/starred（star+json，带收藏时间），按收藏时间倒序。 */
 @Composable
 fun StarredScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp),
@@ -31,12 +30,8 @@ fun StarredScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back
         item {
             ShellTopBar("我的收藏", subtitle = "${state.starredRepos.size} 个 starred 仓库",
                 leadingGlyph = M3EIconGlyph.ARROW_BACK, onLeading = back,
+                // 只保留右上角这一个刷新入口
                 actions = { ShellIconButton(M3EIconGlyph.REFRESH) { vm.loadStarred() } })
-        }
-        item {
-            ShellButton("刷新收藏列表", { vm.loadStarred() },
-                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                glyph = M3EIconGlyph.REFRESH)
         }
         item { ShellSectionLabel("按收藏时间", trailing = if (state.starLoading) "加载中" else "") }
         if (state.starredRepos.isEmpty() && !state.starLoading) item {
@@ -46,7 +41,9 @@ fun StarredScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back
         }
         items(state.starredRepos, key = { it.fullName }) { repo ->
             ShellGroup {
-                ShellListRow(title = repo.name, subtitle = repo.fullName,
+                val at = state.starredTimes[repo.fullName.lowercase()]
+                ShellListRow(title = repo.name,
+                    subtitle = repo.fullName + (at?.let { " · 收藏于 $it" } ?: ""),
                     glyph = M3EIconGlyph.STAR, trailing = "★ ${repo.stars}",
                     onClick = { vm.openRepo(repo); nav("repo") })
             }

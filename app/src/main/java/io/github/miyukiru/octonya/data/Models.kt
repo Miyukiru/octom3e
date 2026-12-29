@@ -62,3 +62,9 @@ data class NotificationDetail(
     val reason: String? = null, val updatedAt: String? = null,
     val loading: Boolean = false
 )
+
+/** /user/starred 在 Accept: application/vnd.github.star+json 下返回 {starred_at, repo}。 */
+data class StarredEntry(
+    @SerializedName("starred_at") val starredAt: String? = null,
+    val repo: Repo = Repo()
+)

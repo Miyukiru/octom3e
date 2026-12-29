@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -48,7 +49,7 @@ import io.github.miyukiru.octonya.util.parseMarkdown
 
 /** README / Release 说明：按 Markdown 块分别排版，代码块独立铺底 + 等宽高亮。 */
 @Composable
-fun MarkdownView(src: String, modifier: Modifier = Modifier) {
+fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String = "") {
     val blocks = remember(src) { parseMarkdown(src) }
     val palette = LocalSyntaxPalette.current
     val fg = MaterialTheme.colorScheme.onSurface
@@ -102,9 +103,9 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier) {
                 }
                 is MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp)
                     .background(fg.copy(alpha = 0.15f)))
-                is MdBlock.Image -> RemoteImage(block.url, block.alt,
-                    Modifier.fillMaxWidth().height(180.dp))
-                is MdBlock.BadgeRow -> BadgeRow(block)
+                is MdBlock.Image -> RemoteImage(resolveImageUrl(block.url, imageBase), block.alt,
+                    Modifier.fillMaxWidth())
+                is MdBlock.BadgeRow -> BadgeRow(block, imageBase)
                 is MdBlock.Table -> MdTable(block)
             }
         }
@@ -113,7 +114,16 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier) {
 
 /** 徽章/远程图片：Coil + SVG 解码，img.shields.io 等 SVG 徽章可直接显示。 */
 @Composable
-private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier) {
+/** README 里的相对图片路径（./docs/x.png、assets/logo.png）按仓库 raw 根补全。 */
+private fun resolveImageUrl(url: String, base: String): String {
+    val u = url.trim().removePrefix("<").removeSuffix(">")
+    if (u.startsWith("http://") || u.startsWith("https://") || u.startsWith("data:")) return u
+    if (base.isBlank()) return u
+    return base.trimEnd('/') + "/" + u.removePrefix("./").trimStart('/')
+}
+
+private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
+                        badge: Boolean = false) {
     val ctx = LocalContext.current
     val loader = remember {
         ctx.imageLoader.newBuilder().components { add(SvgDecoder.Factory()) }.build()
@@ -122,16 +132,19 @@ private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier)
         model = ImageRequest.Builder(ctx).data(url).crossfade(true).build(),
         imageLoader = loader,
         contentDescription = alt,
-        modifier = modifier.wrapContentWidth())
+        // 不强制 180dp：按图片原比例自适应高度，避免大图被拉伸或裁切
+        contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+        modifier = modifier.then(if (badge) Modifier.height(20.dp)
+            else Modifier.wrapContentHeight()))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BadgeRow(block: MdBlock.BadgeRow) {
+private fun BadgeRow(block: MdBlock.BadgeRow, imageBase: String) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         block.items.forEach { (alt, url) ->
-            RemoteImage(url, alt, Modifier.height(20.dp))
+            RemoteImage(resolveImageUrl(url, imageBase), alt, badge = true)
         }
     }
 }

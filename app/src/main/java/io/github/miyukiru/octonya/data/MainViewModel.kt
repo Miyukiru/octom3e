@@ -30,6 +30,7 @@ data class UiState(
     val showAbout: Boolean = false, val profileEditing: Boolean = false,
     val starredRepos: List<Repo> = emptyList(), val starredIds: Set<String> = emptySet(),
     val starLoading: Boolean = false,
+    val starredTimes: Map<String, String> = emptyMap(),
     val notificationDetail: NotificationDetail? = null,
     val webUrl: String? = null, val webTitle: String = "GitHub 网页"
 )
@@ -172,9 +173,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---- Star 收藏 ----
     fun loadStarred() = viewModelScope.launch {
         _ui.update { it.copy(starLoading = true) }
-        runCatching { api.starred() }.onSuccess { list ->
-            _ui.update { it.copy(starLoading = false, starredRepos = list,
-                starredIds = it.starredIds + list.map { r -> r.fullName.lowercase() }) }
+        runCatching { api.starred() }.onSuccess { entries ->
+            val valid = entries.filter { it.repo.fullName.isNotBlank() }
+            val repos = valid.map { it.repo }
+            val times = valid.mapNotNull { e ->
+                e.starredAt?.takeIf { it.length >= 10 }?.let { e.repo.fullName.lowercase() to it.take(10) }
+            }.toMap()
+            _ui.update { it.copy(starLoading = false, starredRepos = repos,
+                starredTimes = times,
+                starredIds = it.starredIds + repos.map { r -> r.fullName.lowercase() }) }
         }.onFailure { _ui.update { it.copy(starLoading = false) }; err(it) }
     }
 

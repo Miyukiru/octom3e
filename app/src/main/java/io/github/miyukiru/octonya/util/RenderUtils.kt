@@ -99,18 +99,27 @@ fun parseMarkdown(src: String): List<MdBlock> {
         val htmlImgs = htmlImages(line)
         if (htmlImgs.isNotEmpty()) {
             flush()
-            out += MdBlock.BadgeRow(htmlImgs)
+            // 单张且非徽章的 <img> 按正文图片渲染（之前一律当 20dp 徽章行，大图被压没）
+            val badgeLike = htmlImgs.size > 1 || htmlImgs[0].second.let { u ->
+                u.contains("shields.io") || u.contains("badge") || u.contains("travis-ci") ||
+                u.contains("img.shields") || u.contains("api.codeclimate") ||
+                u.contains("workflows", ignoreCase = true)
+            }
+            if (badgeLike) out += MdBlock.BadgeRow(htmlImgs)
+            else out += MdBlock.Image(htmlImgs[0].first, htmlImgs[0].second)
             val rest = stripHtml(Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE).replace(line, ""))
             if (rest.isNotBlank()) paragraph += rest
             idx++; continue
         }
         val mdImgs = Regex("""!\[([^]]*)]\(([^)]+)\)""").findAll(line).toList()
-        if (mdImgs.size > 1) {
-            flush(); out += MdBlock.BadgeRow(mdImgs.map { it.groupValues[1] to it.groupValues[2] })
+        if (mdImgs.isNotEmpty()) {
+            flush()
+            if (mdImgs.size > 1) out += MdBlock.BadgeRow(mdImgs.map { it.groupValues[1] to it.groupValues[2] })
+            else out += MdBlock.Image(mdImgs[0].groupValues[1], mdImgs[0].groupValues[2])
+            val rest = Regex("""!\[[^]]*]\([^)]+\)""").replace(line, "").trim()
+            if (rest.isNotBlank()) paragraph += stripHtml(rest)
             idx++; continue
         }
-        val img = Regex("^!\\[([^]]*)]\\(([^)]+)\\)$").find(line.trim())
-        if (img != null) { flush(); out += MdBlock.Image(img.groupValues[1], img.groupValues[2]); idx++; continue }
         paragraph += stripHtml(line.trim()).takeIf { it.isNotBlank() } ?: ""
         idx++
     }

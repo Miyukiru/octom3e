@@ -156,6 +156,10 @@ fun OctoNyaApp(vm: MainViewModel) {
                 if (mainTab) {
                     ShellDock(count = TABS.size,
                         selected = TABS.indexOfFirst { it.route == route }.coerceAtLeast(0),
+                        onSelect = { i ->
+                            val tab = TABS[i]
+                            stack.clear(); direction = 0; route = tab.route
+                        },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { i ->
                         val tab = TABS[i]
                         ShellDockItem(selected = route == tab.route, glyph = tab.glyph,

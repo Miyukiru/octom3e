@@ -22,8 +22,8 @@ object PageMotion {
     val soft = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 220f)
     /** 淡入淡出稍快，避免拖影。 */
     val fade = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 340f)
-    /** 按压/选中反馈：允许一点点弹性，但不过度。 */
-    val tactile = spring<Float>(dampingRatio = 0.82f, stiffness = 340f)
+    /** 按压/选中反馈：无回弹，避免切换时出现讨厌的弹跳。 */
+    val tactile = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 340f)
     /** 位移用的 IntOffset spring。 */
     val offset = spring<androidx.compose.ui.unit.IntOffset>(
         dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 220f)

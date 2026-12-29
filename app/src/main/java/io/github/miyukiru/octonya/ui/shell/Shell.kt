@@ -1,5 +1,14 @@
 package io.github.miyukiru.octonya.ui.shell
 
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -15,6 +24,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -172,37 +182,71 @@ fun ShellGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 fun ShellGroupDivider() = Box(Modifier.fillMaxWidth().height(1.dp)
     .padding(horizontal = 16.dp).background(Hairline))
 
-/** 居中缩小的悬浮 Dock：248dp 宽、56dp 高，4 个等宽图标槽，选中态胶囊指示。 */
+/**
+ * 居中缩小的悬浮 Dock：248dp 宽、56dp 高，4 个等宽图标槽。
+ * 选中态是唯一一枚**可拖动的滑动胶囊**：手指在 Dock 上横向滑动，胶囊跟手移动，
+ * 松手吸附到最近槽位并切换页面；点击任意图标槽也能直接切换。
+ * 位置由单个 Animatable 连续表达，拖动用 snapTo、点击/吸附用 spring animateTo，绝不跳变。
+ */
 @Composable
 fun ShellDock(
     count: Int,
     selected: Int,
+    onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable (Int) -> Unit
 ) {
+    val slots = count.coerceAtLeast(1)
+    val scope = rememberCoroutineScope()
+    // pos 单位 = 槽位序号（可为小数，表示胶囊正处在两槽之间）
+    val pos = remember { Animatable(selected.toFloat()) }
+    var dragging by remember { mutableStateOf(false) }
+
+    // 点击切换 / 外部 selected 变化：平滑滑到目标槽（拖动中不打断跟手）
+    LaunchedEffect(selected) {
+        if (!dragging) pos.animateTo(selected.toFloat(), PageMotion.soft)
+    }
+
     Surface(modifier.width(248.dp).height(56.dp)
         .border(1.dp, Hairline, MaterialTheme.shapes.full),
         shape = MaterialTheme.shapes.full,
         color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f),
         shadowElevation = 8.dp, tonalElevation = 0.dp) {
-        Box {
-            // 选中指示是唯一一个胶囊，靠 spring 平移到目标槽位，不再是每格硬切背景
-            val slots = count.coerceAtLeast(1)
-            val frac by animateFloatAsState(
-                targetValue = selected.toFloat(),
-                PageMotion.tactile, label = "dock-indicator")
-            Box(Modifier.fillMaxWidth().height(56.dp)) {
-                Box(Modifier.width(248.dp / slots)
-                    .height(44.dp)
-                    .graphicsLayer { translationX = frac * (248.dp.toPx() / slots) }
-                    .clip(MaterialTheme.shapes.full)
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.20f))
-                    .align(Alignment.CenterStart))
-            }
-            Row(verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceEvenly) {
-                for (i in 0 until count) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { content(i) }
+        Box(Modifier.fillMaxSize()
+            .pointerInput(slots) {
+                val slotPx = 248.dp.toPx() / slots
+                fun nearest() = pos.value.roundToInt().coerceIn(0, slots - 1)
+                detectHorizontalDragGestures(
+                    onDragStart = { dragging = true },
+                    onDragEnd = {
+                        val target = nearest()
+                        dragging = false
+                        if (target != selected) onSelect(target)  // 由 LaunchedEffect(selected) 平滑吸附
+                        else scope.launch { pos.animateTo(target.toFloat(), PageMotion.soft) }
+                    },
+                    onDragCancel = {
+                        dragging = false
+                        scope.launch { pos.animateTo(selected.toFloat(), PageMotion.soft) }
+                    },
+                    onHorizontalDrag = { _, dx ->
+                        // 跟手：把水平位移换算成槽位增量，snapTo 不走动画
+                        val next = (pos.value + dx / slotPx)
+                            .coerceIn(0f, (slots - 1).toFloat())
+                        pos.snapTo(next)
+                    })
+            }) {
+            // 阴影胶囊与每个图标槽共用同一套「248/slots」坐标系：
+            // 宽度 = 一整槽、偏移 = 槽位序号 × 槽宽，垂直居中，
+            // 因此胶囊中心与图标+文字的中心严格重合，不会偏右或错位。保持胶囊，不改方框。
+            Box(Modifier.width(248.dp / slots).height(44.dp)
+                .align(Alignment.CenterStart)
+                .offset { IntOffset((pos.value * (248.dp.toPx() / slots)).roundToInt(), 0) }
+                .clip(MaterialTheme.shapes.full)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)))
+            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                for (i in 0 until slots) {
+                    Box(Modifier.weight(1f).fillMaxSize(),
+                        contentAlignment = Alignment.Center) { content(i) }
                 }
             }
         }
@@ -211,13 +255,12 @@ fun ShellDock(
 
 @Composable
 fun ShellDockItem(selected: Boolean, glyph: M3EIconGlyph, label: String, onClick: () -> Unit) {
-    val scale by animateFloatAsState(if (selected) 1.1f else 1f,
+    val scale by animateFloatAsState(if (selected) 1.08f else 1f,
         PageMotion.tactile, label = "dock")
-    val indicator = Color.Transparent
-    Box(Modifier.size(width = 56.dp, height = 44.dp).scale(scale)
-        .clip(MaterialTheme.shapes.full).background(indicator)
+    Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.full)
         .clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.scale(scale)) {
             M3EIcon(glyph, size = M3EIconSize.LABEL, active = selected,
                 tint = if (selected) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
@@ -274,3 +317,5 @@ fun ShellButton(
 fun ShellIconAction(glyph: M3EIconGlyph, onClick: () -> Unit, modifier: Modifier = Modifier,
                     filled: Boolean = false) =
     ShellButton("", onClick, modifier.widthIn(min = 56.dp), filled, glyph)
+
+import kotlin.math.roundToInt

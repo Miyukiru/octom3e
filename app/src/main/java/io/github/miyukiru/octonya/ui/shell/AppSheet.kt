@@ -124,8 +124,7 @@ fun AppSheet(
                     content()
                 }
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
-                Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.End) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
                     bottomBar()
                 }
             }

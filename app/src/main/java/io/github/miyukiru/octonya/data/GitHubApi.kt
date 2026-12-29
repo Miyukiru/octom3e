@@ -2,6 +2,7 @@ package io.github.miyukiru.octonya.data
 
 import retrofit2.http.Body
 import retrofit2.http.DELETE
+import retrofit2.http.Headers
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -51,9 +52,11 @@ interface GitHubApi {
         @Path("owner") o: String, @Path("repo") r: String,
         @Path("path", encoded = true) path: String,
         @Body body: Map<String, @JvmSuppressWildcards String>): retrofit2.Response<Unit>
+    /** star+json 才会带 starred_at（收藏时间）。 */
+    @Headers("Accept: application/vnd.github.star+json")
     @GET("user/starred") suspend fun starred(@Query("per_page") perPage: Int = 100,
                                               @Query("sort") sort: String = "created",
-                                              @Query("direction") direction: String = "desc"): List<Repo>
+                                              @Query("direction") direction: String = "desc"): List<StarredEntry>
     /** 204 表示已 star，404 表示未 star。 */
     @GET("user/starred/{owner}/{repo}") suspend fun isStarred(@Path("owner") o: String,
                                                                @Path("repo") r: String): retrofit2.Response<Unit>

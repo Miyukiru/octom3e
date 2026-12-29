@@ -1,11 +1,5 @@
 package io.github.miyukiru.octonya.theme
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,7 +15,6 @@ import androidx.compose.ui.unit.Density
 import coil.compose.AsyncImage
 import io.github.miyukiru.octonya.R
 import io.github.miyukiru.octonya.debug.DebugLog
-import io.github.miyukiru.octonya.ui.shell.PageMotion
 
 val LocalM3EColors = compositionLocalOf<M3EColorTokens> { error("No M3E colors provided") }
 val LocalM3EIconFont = compositionLocalOf<Int> { error("No M3E icon font provided") }
@@ -44,54 +37,37 @@ fun M3ETheme(
     light: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    AnimatedContent(
-        targetState = ThemeKey(preset, custom, syntax, expressive, scale, backgroundImage, light),
-        label = "m3e-theme",
-        transitionSpec = {
-            (fadeIn(animationSpec = PageMotion.fade) +
-                scaleIn(initialScale = 0.99f, animationSpec = PageMotion.soft))
-                .togetherWith(fadeOut(animationSpec = PageMotion.fade) +
-                    scaleOut(targetScale = 1.01f, animationSpec = PageMotion.soft))
-        }) { key ->
-        val p = key.preset; val c = key.custom
-        val colors = if (p == ThemePreset.CUSTOM) c else p.tokens
-        val syntax = key.syntax
-        val expressive = key.expressive
-        val scale = key.scale
-        val backgroundImage = key.backgroundImage
-        val light = key.light
-        val iconFont = if (p.roundedIcons) R.font.ms_rounded_static else R.font.ms_outlined_static
-        val shapes = if (expressive) M3EExpressiveShapes else M3EShapes
-        val typography = if (expressive) M3EExpressiveTypography else M3ETypography
-        val base = LocalDensity.current
-        val scaled = Density(density = base.density * scale, fontScale = base.fontScale * scale)
+    // 主题切换绝不能替换 content 树：AnimatedContent/Crossfade 会让内部 LazyColumn
+    // 重新组合并丢失滚动位置（切语法高亮直接跳回设置页顶部），缩放动画还会产生弹跳感。
+    // 这里只重组 Provider 本身，颜色/形状/密度由 CompositionLocal 下发，页面状态完整保留。
+    val colors = if (preset == ThemePreset.CUSTOM) custom else preset.tokens
+    val iconFont = if (preset.roundedIcons) R.font.ms_rounded_static else R.font.ms_outlined_static
+    val shapes = if (expressive) M3EExpressiveShapes else M3EShapes
+    val typography = if (expressive) M3EExpressiveTypography else M3ETypography
+    val base = LocalDensity.current
+    val scaled = Density(density = base.density * scale, fontScale = base.fontScale * scale)
 
-        CompositionLocalProvider(
-            LocalM3EColors provides colors,
-            LocalM3EShapes provides shapes,
-            LocalM3EIconFont provides iconFont,
-            LocalSyntaxPalette provides (if (light) syntax.palette.forLight() else syntax.palette),
-            LocalDensity provides scaled
-        ) {
-            MaterialTheme(colorScheme = mapToMaterialColorScheme(colors, light), shapes = shapes, typography = typography) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                    if (backgroundImage != null) {
-                        AsyncImage(
-                            model = java.io.File(backgroundImage), contentDescription = "自定义背景",
-                            modifier = Modifier.fillMaxSize().alpha(0.35f),
-                            contentScale = ContentScale.Crop)
-                        Box(Modifier.fillMaxSize().alpha(0.45f)
-                            .background(MaterialTheme.colorScheme.background))
-                    }
-                    content()
+    CompositionLocalProvider(
+        LocalM3EColors provides colors,
+        LocalM3EShapes provides shapes,
+        LocalM3EIconFont provides iconFont,
+        LocalSyntaxPalette provides (if (light) syntax.palette.forLight() else syntax.palette),
+        LocalDensity provides scaled
+    ) {
+        MaterialTheme(colorScheme = mapToMaterialColorScheme(colors, light), shapes = shapes, typography = typography) {
+            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                if (backgroundImage != null) {
+                    AsyncImage(
+                        model = java.io.File(backgroundImage), contentDescription = "自定义背景",
+                        modifier = Modifier.fillMaxSize().alpha(0.35f),
+                        contentScale = ContentScale.Crop)
+                    Box(Modifier.fillMaxSize().alpha(0.45f)
+                        .background(MaterialTheme.colorScheme.background))
                 }
+                content()
             }
         }
     }
 }
-
-private data class ThemeKey(
-    val preset: ThemePreset, val custom: M3EColorTokens, val syntax: SyntaxPreset,
-    val expressive: Boolean, val scale: Float, val backgroundImage: String?, val light: Boolean)
 
 val LocalM3EShapes = compositionLocalOf<androidx.compose.material3.Shapes> { error("No M3E shapes provided") }

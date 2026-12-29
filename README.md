@@ -136,3 +136,12 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 页面切换由纯 `Crossfade` 换成**方向感知**的 `AnimatedContent`：前进从右滑入、返回从左回退、同级 Tab 切换纯淡入，叠合淡入淡出 + 轻微缩放 + `SizeTransform(clip=false)`；不再只有生硬的淡入淡出。
 - 登录 → 主界面、主题切换、底部弹层、Dock 选中指示、按钮按压全部改为弹簧过渡：弹层升入带轻微缩放，Dock 指示是唯一胶囊平滑平移到目标槽位，主题切换整屏柔和淡入缩放。
 - 提供 `Modifier.staggerReveal(index)` 交错入场（淡入 + 上移 + 微放大，按 index 递增延迟），供列表/卡片分层浮现。
+
+### 可拖动滑动胶囊 Dock 与本轮细节修正
+
+- **Dock 滑动胶囊**：选中胶囊改用单个 `Animatable` 连续表达位置。在 Dock 上横向拖动时胶囊 `snapTo` 跟手移动，松手吸附到最近槽位并切换页面；点击图标槽仍可直接切换，两者不冲突。保持原来的胶囊形状与阴影层级，未改成方框；胶囊宽度严格等于一个槽位，中心与图标+文字对齐。
+- 主题层去掉 `AnimatedContent/Crossfade` 包装 content 树，避免切换语法高亮时 LazyColumn 重组导致跳回设置页顶部，同时消除整屏缩放弹跳；所有 spring 统一为无回弹阻尼。
+- 收藏页只保留右上角刷新按钮，去掉下方文字刷新按钮；`/user/starred` 改用 `Accept: application/vnd.github.star+json` 取 `starred_at`，列表副标题显示「收藏于 YYYY-MM-DD」。
+- 关于声明弹层底部两个按钮合并进一个分组框内的等宽两格，统一矢量图标与文字风格。
+- Releases 下载项（附件 / zip 源码 / tar 源码）由实心胶囊 + 两枚描边椭圆框改为一个分组框内逐行统一列表，风格一致。
+- Markdown 图片：单张 `<img>` 或 `![](...)` 不再一律当 20dp 徽章行；相对路径按 `raw.githubusercontent.com/{owner}/{repo}/{branch}/` 补全，正文图片按原比例自适应高度，SVG 徽章仍走 Coil SVG 解码。

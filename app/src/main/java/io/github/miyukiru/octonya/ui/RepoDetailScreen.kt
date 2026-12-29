@@ -1,6 +1,7 @@
 package io.github.miyukiru.octonya.ui
 
 import android.content.Intent
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -149,7 +150,8 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                 item { ShellSectionLabel("README") }
                 item {
                     Column(Modifier.padding(horizontal = 20.dp)) {
-                        MarkdownView(state.readme ?: "暂无 README")
+                        MarkdownView(state.readme ?: "暂无 README",
+                            imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/")
                     }
                 }
             }
@@ -219,18 +221,29 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                             // Release 说明同样走结构化 Markdown 渲染（含表格），不再用纯文本
                             MarkdownView(r.body.orEmpty())
-                            r.assets.forEach { a ->
-                                ShellButton("下载 ${a.name}", {
-                                    downloadWithMirror(ctx, state.settings, a.browserDownloadUrl)
-                                }, glyph = M3EIconGlyph.DOWNLOAD)
+                            // 一个分组框、逐行统一风格：不再拆成实心胶囊 + 两枚描边椭圆框
+                            val ops = buildList {
+                                r.assets.forEach { a ->
+                                    add(Triple(a.name, "发布附件 · 镜像加速", a.browserDownloadUrl))
+                                }
+                                add(Triple("zip 源码", "${r.tagName} 源码归档", r.zipballUrl))
+                                add(Triple("tar 源码", "${r.tagName} 源码归档", r.tarballUrl))
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ShellButton("zip 源码", {
-                                    downloadWithMirror(ctx, state.settings, r.zipballUrl)
-                                }, filled = false, glyph = M3EIconGlyph.ARCHIVE)
-                                ShellButton("tar 源码", {
-                                    downloadWithMirror(ctx, state.settings, r.tarballUrl)
-                                }, filled = false, glyph = M3EIconGlyph.ARCHIVE)
+                            if (ops.isNotEmpty()) Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = MaterialTheme.colorScheme.surface,
+                                modifier = Modifier.fillMaxWidth()
+                                    .border(1.dp,
+                                        MaterialTheme.colorScheme.outline.copy(alpha = 0.14f),
+                                        MaterialTheme.shapes.small)) {
+                                Column {
+                                    ops.forEachIndexed { i, (name, desc, url) ->
+                                        if (i > 0) ShellGroupDivider()
+                                        ShellListRow(name, subtitle = desc,
+                                            glyph = M3EIconGlyph.DOWNLOAD,
+                                            onClick = { downloadWithMirror(ctx, state.settings, url) })
+                                    }
+                                }
                             }
                         }
                     }
