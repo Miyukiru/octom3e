@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import io.github.miyukiru.octonya.debug.DebugLog
+import io.github.miyukiru.octonya.util.subjectHtmlUrl
 import kotlinx.coroutines.launch
 
 data class UiState(
@@ -28,7 +29,9 @@ data class UiState(
     val deviceCode: DeviceCode? = null, val devicePending: Boolean = false,
     val showAbout: Boolean = false, val profileEditing: Boolean = false,
     val starredRepos: List<Repo> = emptyList(), val starredIds: Set<String> = emptySet(),
-    val starLoading: Boolean = false
+    val starLoading: Boolean = false,
+    val notificationDetail: NotificationDetail? = null,
+    val webUrl: String? = null, val webTitle: String = "GitHub 网页"
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -130,6 +133,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .onSuccess { u -> _ui.update { it.copy(user = u, profileEditing = false) } }
             .onFailure(::err)
     }
+
+    // ---- 应用内通知详情 / 网页会话 ----
+    /** 通知点击后先展示本地摘要，再按 subject.url 拉详情（Issue/PR/Commit/Release 通用）。 */
+    fun openNotification(n: Notification) {
+        val apiUrl = n.subject.url?.takeIf { it.startsWith("https://api.github.com/") }
+        val html = subjectHtmlUrl(n.subject.url, n.repository.fullName)
+        _ui.update { it.copy(notificationDetail = NotificationDetail(
+            title = n.subject.title.orEmpty().ifBlank { "(无标题)" },
+            htmlUrl = html, apiUrl = apiUrl, type = n.subject.type,
+            repoFullName = n.repository.fullName, reason = n.reason,
+            updatedAt = n.updatedAt, loading = apiUrl != null)) }
+        apiUrl ?: return
+        viewModelScope.launch {
+            val j = api.subject(apiUrl)
+            _ui.update { st ->
+                val d = st.notificationDetail ?: return@update st
+                fun str(k: String): String? = runCatching {
+                    j?.get(k)?.takeIf { it.isJsonPrimitive }?.asString }.getOrNull()
+                st.copy(notificationDetail = d.copy(
+                    title = str("title") ?: str("name") ?: d.title,
+                    body = str("body") ?: runCatching {
+                        j?.getAsJsonObject("commit")?.get("message")?.asString }.getOrNull(),
+                    state = str("state") ?: str("status"),
+                    user = runCatching {
+                        j?.getAsJsonObject("user")?.get("login")?.asString }.getOrNull(),
+                    htmlUrl = str("html_url") ?: d.htmlUrl,
+                    loading = false))
+            }
+        }
+    }
+
+    /** 应用内网页会话：WebView 打开 GitHub 网页（含网页登录），登录态保存在 App 私有 Cookie。 */
+    fun openWeb(url: String, title: String = "GitHub 网页") =
+        _ui.update { it.copy(webUrl = url, webTitle = title) }
+    fun closeWeb() = _ui.update { it.copy(webUrl = null, webTitle = "GitHub 网页") }
 
     // ---- Star 收藏 ----
     fun loadStarred() = viewModelScope.launch {

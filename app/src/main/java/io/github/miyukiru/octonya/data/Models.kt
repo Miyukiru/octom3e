@@ -53,3 +53,12 @@ data class DiffFile(val filename: String = "", val status: String = "", val addi
                     val deletions: Int = 0, val patch: String? = null)
 data class DeviceCode(val device_code: String = "", val user_code: String = "",
                       val verification_uri: String = "", val expires_in: Int = 900, val interval: Int = 5)
+
+/** 通知对应的内容详情（Issue / PR / Commit / Release 摘要），在 App 内直接查看。 */
+data class NotificationDetail(
+    val title: String = "", val body: String? = null, val state: String? = null,
+    val user: String? = null, val htmlUrl: String? = null, val apiUrl: String? = null,
+    val type: String? = null, val repoFullName: String = "",
+    val reason: String? = null, val updatedAt: String? = null,
+    val loading: Boolean = false
+)

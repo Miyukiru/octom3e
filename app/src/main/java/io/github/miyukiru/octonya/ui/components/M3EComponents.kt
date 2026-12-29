@@ -143,12 +143,23 @@ fun M3EField(value: String, onValueChange: (String) -> Unit, placeholder: String
         visualTransformation = visualTransformation, trailingIcon = trailingIcon,
         leadingIcon = leadingGlyph?.let { { M3EIcon(it, size = M3EIconSize.LABEL) } })
 
-@Composable fun M3EChip(label: String, selected: Boolean, onClick: () -> Unit) {
+@Composable fun M3EChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    glyph: M3EIconGlyph? = null
+) {
     val scale by animateFloatAsState(if (selected) 1.04f else 1f,
         spring(stiffness = 420f), label = "chip")
     FilterChip(selected = selected, onClick = onClick,
-        modifier = Modifier.scale(scale), shape = MaterialTheme.shapes.small,
+        modifier = modifier.scale(scale), shape = MaterialTheme.shapes.small,
         label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+        leadingIcon = glyph?.let {
+            { M3EIcon(it, size = M3EIconSize.INLINE,
+                tint = if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)) }
+        },
         colors = FilterChipDefaults.filterChipColors())
 }
 

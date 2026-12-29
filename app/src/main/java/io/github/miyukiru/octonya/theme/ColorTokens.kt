@@ -75,7 +75,7 @@ fun customTokens(primary: String, background: String, surface: String, accent: S
         inverseSurface = Color(0xFFf8f8f2.toInt()), outlineSafe = ac)
 }
 
-/** 代码语法高亮配色：4 套预设，同样只在令牌文件中定义颜色。 */
+/** 代码语法高亮配色：5 套预设，同样只在令牌文件中定义颜色。 */
 data class SyntaxPalette(
     val bg: Color, val fg: Color, val keyword: Color, val string: Color,
     val comment: Color, val number: Color, val type: Color, val added: Color, val deleted: Color
@@ -91,10 +91,28 @@ enum class SyntaxPreset(val id: String, val label: String, val palette: SyntaxPa
     GITHUB_THEME("github_theme", "GitHub Theme", SyntaxPalette(
         Color(0xFF0d1117.toInt()), Color(0xFFe6edf3.toInt()), Color(0xFFFF7b72.toInt()), Color(0xFFa5d6ff.toInt()),
         Color(0xFF8b949e.toInt()), Color(0xFF79c0ff.toInt()), Color(0xFFd2a8ff.toInt()), Color(0xFF3fb950.toInt()), Color(0xFFf85149.toInt()))),
+    VSCODE_DARK("vscode_dark", "VSCode Dark", SyntaxPalette(
+        Color(0xFF1E1E1E.toInt()), Color(0xFFD4D4D4.toInt()), Color(0xFF569CD6.toInt()), Color(0xFFCE9178.toInt()),
+        Color(0xFF6A9955.toInt()), Color(0xFFB5CEA8.toInt()), Color(0xFF4EC9B0.toInt()), Color(0xFF4EC9B0.toInt()), Color(0xFFF14C4C.toInt()))),
     MONOKAI("monokai", "Monokai", SyntaxPalette(
         Color(0xFF272822.toInt()), Color(0xFFf8f8f2.toInt()), Color(0xFFf92672.toInt()), Color(0xFFe6db74.toInt()),
         Color(0xFF75715e.toInt()), Color(0xFFae81ff.toInt()), Color(0xFF66d9ef.toInt()), Color(0xFFa6e22e.toInt()), Color(0xFFf92672.toInt())));
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } ?: ONE_DARK_PRO }
+}
+
+/** 浅色模式下的语法调色板：代码/diff/语法预览都随主题一起切换，不再固定暗底。 */
+fun SyntaxPalette.forLight(): SyntaxPalette {
+    fun lighten(c: Color, floor: Float = 0f): Color = Color(
+        red = (c.red * 0.80f + 0.10f).coerceAtMost(0.62f),
+        green = (c.green * 0.80f + 0.10f).coerceAtMost(0.62f),
+        blue = (c.blue * 0.80f + 0.10f).coerceAtMost(0.62f),
+        alpha = 1f, colorSpace = c.colorSpace)
+    return SyntaxPalette(
+        bg = Color(0xFFF6F6FA.toInt()), fg = Color(0xFF24242E.toInt()),
+        keyword = lighten(keyword), string = lighten(string),
+        comment = Color(0xFF8A8A99.toInt()), number = lighten(number),
+        type = lighten(type), added = Color(0xFF1B7F4B.toInt()),
+        deleted = Color(0xFFC53B4B.toInt()))
 }
 
 /** 浅色模式：由暗色令牌派生，保持主色色相但加深以保证白底对比度，表面层换成浅灰阶。 */

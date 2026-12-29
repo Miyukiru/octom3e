@@ -11,13 +11,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
 
 /**
- * 胶囊刻度滑块：整条胶囊底色，等距圆点刻度，当前档位是大白圆 thumb。
- * 拖动只在本地 state 更新，松手才 onCommit 落盘，避免每次像素变化都写 DataStore 引起卡顿。
+ * 胶囊刻度滑块：整条胶囊 + 一排等距圆点，当前档位由那颗点本身高亮放大表示。
+ * 不再额外叠一个大白圆 thumb（点已经在那了，重复添加很难看）。
+ * 拖动只更新本地 state，松手才 onCommit 落盘，避免每次像素变化都写 DataStore 引起卡顿。
  */
 @Composable
 fun CapsuleScaleSlider(
@@ -47,7 +50,6 @@ fun CapsuleScaleSlider(
         .pointerInput(range, steps) {
             val pad = 20.dp.toPx()
             detectDragGestures(
-                onDragStart = { },
                 onDragEnd = { onCommit() },
                 onDragCancel = { onCommit() },
                 onDrag = { change, _ ->
@@ -63,30 +65,33 @@ fun CapsuleScaleSlider(
             (range.endInclusive - range.start)).coerceIn(0f, 1f)
         val thumbX = pad + (w - pad * 2) * p
         val radius = CornerRadius(r, r)
+        val dotR = 3.4f.dp.toPx()
+        val dotActive = 7f.dp.toPx()
+        val count = steps.coerceAtLeast(2)
 
-        // 未完成段：浅色半透明胶囊
+        // 未完成段：浅灰胶囊；已完成段：主色胶囊
         drawRoundRect(color = trackTint.copy(alpha = 0.10f),
-            topLeft = Offset(0f, 0f), size = androidx.compose.ui.geometry.Size(w, r * 2),
-            cornerRadius = radius)
-        // 已完成段：主色胶囊
+            topLeft = Offset(0f, 0f), size = Size(w, r * 2), cornerRadius = radius)
         drawRoundRect(color = primary,
             topLeft = Offset(0f, 0f),
-            size = androidx.compose.ui.geometry.Size(thumbX + r * 0.4f, r * 2),
-            cornerRadius = radius)
+            size = Size(thumbX + r * 0.35f, r * 2), cornerRadius = radius)
 
-        // 等距刻度点
-        val dotR = 3.2f.dp.toPx()
-        val dotBig = 9f.dp.toPx()
-        for (i in 0 until steps) {
-            val x = pad + (w - pad * 2) * i / (steps - 1).coerceAtLeast(1)
-            if (kotlin.math.abs(x - thumbX) < dotBig * 0.8f) continue
-            val done = x < thumbX
-            drawCircle(
-                color = if (done) Color.White.copy(alpha = 0.9f)
-                else trackTint.copy(alpha = 0.28f),
-                radius = dotR, center = Offset(x, r))
+        // 一排等距点，当前档位的那颗放大并加描边，不新增任何额外圆点
+        for (i in 0 until count) {
+            val x = pad + (w - pad * 2) * i / (count - 1)
+            val isCurrent = abs(x - thumbX) < dotActive * 0.75f
+            if (isCurrent) {
+                drawCircle(color = Color.White, radius = dotActive,
+                    center = Offset(x, r))
+                drawCircle(color = primary, radius = dotActive - 1.5f.dp.toPx(),
+                    center = Offset(x, r))
+            } else {
+                val done = x < thumbX
+                drawCircle(
+                    color = if (done) Color.White.copy(alpha = 0.92f)
+                    else trackTint.copy(alpha = 0.30f),
+                    radius = dotR, center = Offset(x, r))
+            }
         }
-        // 当前档位：大白色圆点
-        drawCircle(color = Color.White, radius = dotBig, center = Offset(thumbX, r))
     }
 }

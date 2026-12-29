@@ -42,6 +42,9 @@ import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.util.downloadWithMirror
 
 private val REPO_TABS = listOf("概览", "代码", "提交", "PR", "Releases", "Issues")
+private val REPO_TAB_GLYPHS = listOf(
+    M3EIconGlyph.DESCRIPTION, M3EIconGlyph.CODE, M3EIconGlyph.HISTORY,
+    M3EIconGlyph.CALL_MERGE, M3EIconGlyph.ARCHIVE, M3EIconGlyph.INFO)
 
 @Composable
 fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back: () -> Unit) {
@@ -110,7 +113,8 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                 .padding(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 REPO_TABS.forEachIndexed { i, t ->
-                    ShellButton(t, { tab = i }, filled = tab == i)
+                    ShellButton(t, { tab = i }, filled = tab == i,
+                        glyph = REPO_TAB_GLYPHS.getOrNull(i))
                 }
             }
         }

@@ -1,6 +1,5 @@
 package io.github.miyukiru.octonya.ui
 
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -16,9 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.ui.components.M3EField
@@ -29,8 +26,7 @@ import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 
 @Composable
-fun ProfileEditScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
-    val ctx = LocalContext.current
+fun ProfileEditScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back: () -> Unit) {
     val u = state.user
     var name by remember(u?.name) { mutableStateOf(u?.name.orEmpty()) }
     var bio by remember(u?.bio) { mutableStateOf(u?.bio.orEmpty()) }
@@ -61,20 +57,22 @@ fun ProfileEditScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
                 }
             }
         }
-        item { ShellSectionLabel("头像修改") }
+        item { ShellSectionLabel("头像修改 / 网页登录", trailing = "应用内完成") }
         item {
             ShellGroup {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("GitHub REST API 不提供头像上传接口，应用内无法直接更换头像。",
+                    Text("GitHub REST API 不提供头像上传接口，需在 GitHub 网页端更换。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface)
-                    Text("浏览器中的 GitHub 网页登录与 App 令牌相互独立，打开设置页时需在浏览器里单独登录一次；更换后回 App 刷新主页即可。",
+                    Text("现在可直接在应用内打开 GitHub 登录页（账号密码 / 通行密钥），"
+                        + "登录后会话保存在本应用私有 Cookie 中，不用再跳外部浏览器单独登录；"
+                        + "改完头像回来刷新主页即可。",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    ShellButton("在浏览器打开（需网页登录）", {
-                        ctx.startActivity(Intent(Intent.ACTION_VIEW,
-                            "https://github.com/settings/profile".toUri()))
-                    }, glyph = M3EIconGlyph.OPEN_IN_NEW)
+                    ShellButton("应用内登录 GitHub 网页", {
+                        vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录")
+                        nav("web")
+                    }, glyph = M3EIconGlyph.LOGIN)
                 }
             }
         }

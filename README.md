@@ -111,3 +111,13 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 界面缩放：换成胶囊刻度滑块（参考图），拖动只更新本地 state、松手落盘，解决卡顿。
 - 可视化预览：外观预览放在「主题预设」名字上方，语法高亮预览紧贴语法 chips 下方，均不单独开页面。
 - 文案：代码预览的「返回编辑器」改为「返回代码预览」并配返回矢量图标；「令牌仅存本机」改「令牌仅保存在本机」。
+
+### 弹层层级、图标、主题联动与网页会话
+
+- **声明弹层透字根因**：弹层此前在内容层之前绘制，被登录页/设置页内容盖住，并非背景色透明。现把弹层移到 `M3ETheme` 内容层之后（后绘制即上层），并消费点击避免穿透；Surface 完全不透明。
+- 所有 Chip / 仓库 Tab / 关于分页 / 按钮统一带 Material Symbols 矢量图标，不再出现纯文字图标。
+- 胶囊刻度滑块去掉额外的大白 thumb：那排圆点本身就是刻度，当前档位由该点放大高亮表示。
+- 主题预览重做为「拟真应用卡片」（迷你顶栏 + 列表行 + 主按钮 + 强调色），随主题实时变化；语法预览随预设变化，新增 **VSCode Dark** 预设。
+- 代码/diff/语法预览主题联动：`M3ETheme` 的 Crossfade key 纳入 syntax/light/expressive/scale，浅色模式下由 `SyntaxPalette.forLight()` 派生浅色代码配色，代码与 diff 页随主题切换。
+- **通知内容应用内查看**：`GET /notifications` 的 subject.url 通用请求详情（Issue/PR/Commit/Release），新增通知详情页原生展示标题/状态/作者/正文 Markdown，并可在应用内打开网页。
+- **应用内网页登录**：新增 WebView 网页会话页，入口在「管理个人主页」与「设置 → GitHub 网页登录」，默认打开 `github.com/login?return_to=...settings/profile`（账号密码/通行密钥）。Cookie 保存在 App 私有目录，登录一次即可在应用内访问 GitHub 网页设置（改头像等），不再跳外部浏览器单独登录。注意：网页登录不产生 Personal Access Token，App 的 API 访问仍用令牌/设备码登录；网页登录若遇验证码等限制可点顶栏外链按钮用系统浏览器完成。

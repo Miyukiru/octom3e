@@ -58,8 +58,8 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
         }
         Spacer(Modifier.height(24.dp))
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            M3EChip("令牌登录", mode == 0) { mode = 0 }
-            M3EChip("设备码登录", mode == 1) { mode = 1 }
+            M3EChip("令牌登录", mode == 0, { mode = 0 }, glyph = M3EIconGlyph.LOGIN)
+            M3EChip("设备码登录", mode == 1, { mode = 1 }, glyph = M3EIconGlyph.CODE)
         }
         Spacer(Modifier.height(16.dp))
         if (mode == 0) {

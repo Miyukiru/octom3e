@@ -54,7 +54,10 @@ fun OctoNyaApp(vm: MainViewModel) {
     val stack = remember { mutableListOf<String>() }
 
     fun nav(to: String) { if (route != to) { stack.add(route); route = to } }
-    fun back() { route = stack.removeLastOrNull() ?: "home" }
+    fun back() {
+        if (route == "web") vm.closeWeb()
+        route = stack.removeLastOrNull() ?: "home"
+    }
 
     LaunchedEffect(state.error) {
         if (s.token != null) state.error?.let {
@@ -83,6 +86,52 @@ fun OctoNyaApp(vm: MainViewModel) {
         syntax = SyntaxPreset.of(s.syntaxId),
         expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage,
         light = s.lightMode) {
+        // ── 内容层（必须先绘制）──
+        if (s.token == null) {
+            LoginScreen(vm = vm, state = state)
+        } else {
+            val mainTab = TABS.any { it.route == route }
+            val fullScreen = route == "file" || route == "diff" || route == "web"
+
+            Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize().padding(bottom = if (mainTab && !fullScreen) 76.dp else 0.dp)) {
+                    Crossfade(targetState = route, label = "page",
+                        animationSpec = spring(stiffness = 320f)) { r ->
+                        when (r) {
+                            "home" -> HomeScreen(vm, state, ::nav)
+                            "search" -> SearchScreen(vm, state, ::nav)
+                            "notifications" -> NotificationsScreen(vm, state, ::nav)
+                            "settings" -> SettingsScreen(vm, state, ::nav)
+                            "starred" -> StarredScreen(vm, state, ::nav, ::back)
+                            "publish" -> PublishScreen(vm, state, ::back)
+                            "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)
+                            "file" -> FilePreviewScreen(vm, state, ::back)
+                            "diff" -> DiffScreen(vm, state, ::back)
+                            "notification" -> NotificationDetailScreen(vm, state, ::nav, ::back)
+                            "web" -> WebSessionScreen(vm, state, ::back)
+                            "profile" -> ProfileEditScreen(vm, state, ::nav, ::back)
+                        }
+                    }
+                }
+                if (mainTab) {
+                    ShellDock(count = TABS.size,
+                        selected = TABS.indexOfFirst { it.route == route }.coerceAtLeast(0),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { i ->
+                        val tab = TABS[i]
+                        ShellDockItem(selected = route == tab.route, glyph = tab.glyph,
+                            label = tab.label) { stack.clear(); route = tab.route }
+                    }
+                }
+                SnackbarHost(snackbar,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .padding(bottom = if (mainTab) 88.dp else 16.dp)) {
+                    M3ESnackbar(it.visuals.message) }
+            }
+        }
+
+        // ── 覆盖层（最后绘制，z 顺序最高）──
+        // Compose 中后调用的兄弟节点绘制在上层；弹层曾放在内容层之前，
+        // 导致登录页/设置页内容盖在声明弹层之上，看起来像「背景透明、文字重叠」。
         crash?.let { report ->
             CrashReportDialog(report) { DebugLog.clearCrash(); crash = null }
         }
@@ -99,48 +148,6 @@ fun OctoNyaApp(vm: MainViewModel) {
             Text("选择「确认退出」关闭应用；点击空白处、按返回键或选「继续使用」即可留在应用内。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
-        }
-
-        if (s.token == null) {
-            LoginScreen(vm = vm, state = state)
-            return@M3ETheme
-        }
-
-        val mainTab = TABS.any { it.route == route }
-        // IDE 全屏页不显示 Dock，内容铺满整屏
-        val fullScreen = route == "file" || route == "diff"
-
-        Box(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxSize().padding(bottom = if (mainTab && !fullScreen) 76.dp else 0.dp)) {
-                Crossfade(targetState = route, label = "page",
-                    animationSpec = spring(stiffness = 320f)) { r ->
-                    when (r) {
-                        "home" -> HomeScreen(vm, state, ::nav)
-                        "search" -> SearchScreen(vm, state, ::nav)
-                        "notifications" -> NotificationsScreen(vm, state)
-                        "settings" -> SettingsScreen(vm, state)
-                        "starred" -> StarredScreen(vm, state, ::nav, ::back)
-                        "publish" -> PublishScreen(vm, state, ::back)
-                        "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)
-                        "file" -> FilePreviewScreen(vm, state, ::back)
-                        "diff" -> DiffScreen(vm, state, ::back)
-                        "profile" -> ProfileEditScreen(vm, state, ::back)
-                    }
-                }
-            }
-            if (mainTab) {
-                ShellDock(count = TABS.size,
-                    selected = TABS.indexOfFirst { it.route == route }.coerceAtLeast(0),
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { i ->
-                    val tab = TABS[i]
-                    ShellDockItem(selected = route == tab.route, glyph = tab.glyph,
-                        label = tab.label) { stack.clear(); route = tab.route }
-                }
-            }
-            SnackbarHost(snackbar,
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = if (mainTab) 88.dp else 16.dp)) {
-                M3ESnackbar(it.visuals.message) }
         }
     }
 }

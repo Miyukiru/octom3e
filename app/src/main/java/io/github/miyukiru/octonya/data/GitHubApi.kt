@@ -8,6 +8,7 @@ import retrofit2.http.PUT
 import retrofit2.http.PATCH
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Url
 
 interface GitHubApi {
     @GET("user") suspend fun me(): User
@@ -60,6 +61,8 @@ interface GitHubApi {
                                                           @Path("repo") r: String): retrofit2.Response<Unit>
     @DELETE("user/starred/{owner}/{repo}") suspend fun unstar(@Path("owner") o: String,
                                                                @Path("repo") r: String): retrofit2.Response<Unit>
+    /** 通知 subject 详情：url 来自 /notifications 的 subject.url，直接原样请求。 */
+    @GET suspend fun subject(@Url url: String): com.google.gson.JsonObject
     @GET("notifications") suspend fun notifications(@Query("all") all: Boolean = false,
                                                     @Query("per_page") n: Int = 50): List<Notification>
 }

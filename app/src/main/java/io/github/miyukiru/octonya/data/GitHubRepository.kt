@@ -44,6 +44,8 @@ class GitHubRepository {
             "private" to private, "auto_init" to true))
     suspend fun putFile(o: String, r: String, path: String, message: String, base64: String, branch: String) =
         api.putFile(o, r, path, mapOf("message" to message, "content" to base64, "branch" to branch))
+    suspend fun subject(url: String): com.google.gson.JsonObject? =
+        runCatching { api.subject(url) }.getOrNull()
     suspend fun starred() = api.starred()
     suspend fun isStarred(o: String, r: String): Boolean = runCatching { api.isStarred(o, r).isSuccessful }.getOrDefault(false)
     suspend fun star(o: String, r: String) = api.star(o, r)

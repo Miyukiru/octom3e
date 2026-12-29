@@ -42,6 +42,8 @@ fun AboutDialog(onDismiss: () -> Unit) {
         title = "关于 OctoNya",
         onDismiss = onDismiss,
         tabs = TITLES,
+        tabGlyphs = listOf(M3EIconGlyph.DESCRIPTION, M3EIconGlyph.PERSON,
+            M3EIconGlyph.INFO, M3EIconGlyph.CHECK_CIRCLE),
         selectedTab = page,
         onTabSelected = { page = it },
         bottomBar = { ShellButton("我知道了", onDismiss, glyph = M3EIconGlyph.CHECK) }) {

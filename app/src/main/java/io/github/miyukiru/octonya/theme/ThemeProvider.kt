@@ -39,8 +39,15 @@ fun M3ETheme(
     light: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    Crossfade(targetState = preset to custom, label = "m3e-theme", animationSpec = spring(stiffness = 300f)) { (p, c) ->
+    Crossfade(targetState = ThemeKey(preset, custom, syntax, expressive, scale, backgroundImage, light),
+        label = "m3e-theme", animationSpec = spring(stiffness = 300f)) { key ->
+        val p = key.preset; val c = key.custom
         val colors = if (p == ThemePreset.CUSTOM) c else p.tokens
+        val syntax = key.syntax
+        val expressive = key.expressive
+        val scale = key.scale
+        val backgroundImage = key.backgroundImage
+        val light = key.light
         val iconFont = if (p.roundedIcons) R.font.ms_rounded_static else R.font.ms_outlined_static
         val shapes = if (expressive) M3EExpressiveShapes else M3EShapes
         val typography = if (expressive) M3EExpressiveTypography else M3ETypography
@@ -51,7 +58,7 @@ fun M3ETheme(
             LocalM3EColors provides colors,
             LocalM3EShapes provides shapes,
             LocalM3EIconFont provides iconFont,
-            LocalSyntaxPalette provides syntax.palette,
+            LocalSyntaxPalette provides (if (light) syntax.palette.forLight() else syntax.palette),
             LocalDensity provides scaled
         ) {
             MaterialTheme(colorScheme = mapToMaterialColorScheme(colors, light), shapes = shapes, typography = typography) {
@@ -70,5 +77,9 @@ fun M3ETheme(
         }
     }
 }
+
+private data class ThemeKey(
+    val preset: ThemePreset, val custom: M3EColorTokens, val syntax: SyntaxPreset,
+    val expressive: Boolean, val scale: Float, val backgroundImage: String?, val light: Boolean)
 
 val LocalM3EShapes = compositionLocalOf<androidx.compose.material3.Shapes> { error("No M3E shapes provided") }

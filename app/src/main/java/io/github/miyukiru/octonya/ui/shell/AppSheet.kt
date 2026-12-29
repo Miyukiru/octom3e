@@ -35,6 +35,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.theme.full
+import io.github.miyukiru.octonya.ui.components.M3EIcon
+import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.ui.components.M3EIconSize
 
 /**
  * 底部弹出面板：带把手、标题、分页标签、可滚动内容、底部操作区。
@@ -45,6 +48,7 @@ fun AppSheet(
     title: String,
     onDismiss: () -> Unit,
     tabs: List<String> = emptyList(),
+    tabGlyphs: List<M3EIconGlyph> = emptyList(),
     selectedTab: Int = 0,
     onTabSelected: ((Int) -> Unit)? = null,
     bottomBar: @Composable () -> Unit = {},
@@ -63,8 +67,8 @@ fun AppSheet(
             // 否则动画期间/重组时底层页面文字会透上来重叠，声明内容看不清。
             modifier = Modifier.fillMaxWidth()
                 .graphicsLayer { translationY = (1f - p) * 500f }
-                .background(MaterialTheme.colorScheme.surface)
-                .clickable(enabled = false, onClick = {})
+                .background(MaterialTheme.colorScheme.surface.copy(alpha = 1f))
+                .clickable { /* 消费点击，避免穿透到遮罩导致误关 */ }
                 .heightIn(max = 620.dp),
             shape = androidx.compose.foundation.shape.RoundedCornerShape(
                 topStart = 28.dp, topEnd = 28.dp, bottomStart = 0.dp, bottomEnd = 0.dp),
@@ -92,8 +96,14 @@ fun AppSheet(
                                 else Color.Transparent,
                                 modifier = Modifier.height(32.dp),
                                 onClick = { onTabSelected?.invoke(i) }) {
-                                Box(contentAlignment = Alignment.Center,
-                                    modifier = Modifier.padding(horizontal = 14.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.padding(horizontal = 12.dp)) {
+                                    tabGlyphs.getOrNull(i)?.let { g ->
+                                        M3EIcon(g, size = M3EIconSize.INLINE,
+                                            tint = if (on) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                                        Spacer(Modifier.width(6.dp))
+                                    }
                                     Text(t, style = MaterialTheme.typography.labelMedium,
                                         color = if (on) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))

@@ -57,7 +57,7 @@ import io.github.miyukiru.octonya.util.MIRRORS
 import java.io.File
 
 @Composable
-fun SettingsScreen(vm: MainViewModel, state: UiState) {
+fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
     val s = state.settings
     val ctx = LocalContext.current
     var cp by remember { mutableStateOf(s.customPrimary) }
@@ -88,7 +88,8 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                     ThemePreviewPanel(Modifier.padding(bottom = 2.dp))
                     Text("主题预设", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    Chips(ThemePreset.entries.map { it.id to it.label }, s.themeId, vm::setTheme)
+                    Chips(ThemePreset.entries.map { it.id to it.label }, s.themeId, vm::setTheme,
+                        M3EIconGlyph.PALETTE)
                     if (ThemePreset.of(s.themeId) == ThemePreset.CUSTOM) {
                         M3EField(cp, { cp = it }, "主色 #RRGGBB", Modifier.fillMaxWidth())
                         M3EField(cb, { cb = it }, "背景 #RRGGBB", Modifier.fillMaxWidth())
@@ -142,14 +143,15 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("语法高亮（等宽字体渲染）", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    Chips(SyntaxPreset.entries.map { it.id to it.label }, s.syntaxId, vm::setSyntax)
+                    Chips(SyntaxPreset.entries.map { it.id to it.label }, s.syntaxId, vm::setSyntax,
+                        M3EIconGlyph.CODE)
                     SyntaxPreviewPanel(Modifier.padding(top = 4.dp))
                 }
                 ShellGroupDivider()
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("下载镜像加速", style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                    Chips(MIRRORS, s.mirrorId, vm::setMirror)
+                    Chips(MIRRORS, s.mirrorId, vm::setMirror, M3EIconGlyph.LANGUAGE)
                     if (s.mirrorId == "custom") {
                         M3EField(mirrorCustom, { mirrorCustom = it },
                             "例如 https://ghproxy.net", Modifier.fillMaxWidth())
@@ -207,6 +209,9 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                     Text("@${state.user?.login ?: "未加载"}",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    ShellButton("GitHub 网页登录 / 网页会话", {
+                        vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录"); nav("web")
+                    }, Modifier.fillMaxWidth(), glyph = M3EIconGlyph.LOGIN)
                     ShellButton("关于软件 / 开源声明", vm::showAbout, Modifier.fillMaxWidth(),
                         glyph = M3EIconGlyph.INFO)
                     ShellButton("退出登录", { confirmLogout = true }, Modifier.fillMaxWidth(),
@@ -241,9 +246,10 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Chips(items: List<Pair<String, String>>, current: String, onSelect: (String) -> Unit) {
+private fun Chips(items: List<Pair<String, String>>, current: String,
+                  onSelect: (String) -> Unit, glyph: M3EIconGlyph? = null) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items.forEach { (id, label) -> M3EChip(label, current == id) { onSelect(id) } }
+        items.forEach { (id, label) -> M3EChip(label, current == id, { onSelect(id) }, glyph = glyph) }
     }
 }
