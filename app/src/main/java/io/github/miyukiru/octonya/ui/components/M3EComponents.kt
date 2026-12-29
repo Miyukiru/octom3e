@@ -3,6 +3,7 @@ package io.github.miyukiru.octonya.ui.components
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -17,13 +18,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
@@ -40,59 +45,69 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.theme.full
 import io.github.miyukiru.octonya.theme.navigationTray
 
-/** §3.2 形状映射表的集中落地：本文件无任何圆角数值字面量。 */
+/** 细描边玻璃质感：大厂风格里靠 1px 描边 + 半透明表面建立层级，而不是靠大块实色与高阴影。 */
+private val hairline: Color
+    @Composable get() = MaterialTheme.colorScheme.outline.copy(alpha = 0.16f)
+
 @Composable fun M3EHeroCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Card(modifier = modifier, shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    Card(modifier = modifier.border(1.dp, hairline, MaterialTheme.shapes.large),
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         content = { content() })
 
 @Composable fun M3EFeaturedContainer(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
-    Surface(modifier = modifier, shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainer, content = content)
+    Surface(modifier = modifier.border(1.dp, hairline, MaterialTheme.shapes.extraLarge),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f), content = content)
 
-/** 统一分组卡：标题行（图标 + 标题 + 说明）与内容之间留固定节奏，避免页面元素散乱堆叠。 */
+/** 分组卡：小标题 + 说明 + 内容，内部固定节奏，避免元素散乱堆叠。 */
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, glyph: M3EIconGlyph? = null,
                 caption: String? = null, content: @Composable () -> Unit) {
     M3EHeroCard(modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 18.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (glyph != null) {
-                    M3EIcon(glyph, size = M3EIconSize.LABEL,
-                        tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.size(10.dp))
+                    M3EIcon(glyph, size = M3EIconSize.LABEL, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.size(8.dp))
                 }
-                Text(title, style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface)
+                Text(title, style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.W600, color = MaterialTheme.colorScheme.onSurface)
             }
-            if (caption != null) Text(caption, style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            if (caption != null) Text(caption, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
             content()
         }
     }
 }
 
-/** 统一页头：大标题 + 副标题 + 主色短条，页面层级一眼可读。 */
+/** 分组内分隔线：只在卡片内部出现，替代满屏分割线。 */
+@Composable fun GroupDivider() = Box(Modifier.fillMaxWidth().height(1.dp)
+    .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.10f)))
+
+/** 统一页头：主色短条 + 标题 + 副标题，层级一眼可读但不喧宾夺主。 */
 @Composable
 fun PageHeader(title: String, subtitle: String? = null, modifier: Modifier = Modifier) {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val a by animateFloatAsState(if (shown) 1f else 0f, spring(stiffness = 260f), label = "header")
-    Column(modifier.graphicsLayer { alpha = a; translationY = (1f - a) * 24f }) {
-        Box(Modifier.size(width = 36.dp, height = 4.dp).clip(MaterialTheme.shapes.full)
+    Column(modifier.graphicsLayer { alpha = a; translationY = (1f - a) * 20f }) {
+        Box(Modifier.size(width = 28.dp, height = 3.dp).clip(MaterialTheme.shapes.full)
             .background(MaterialTheme.colorScheme.primary))
-        Spacer(Modifier.height(12.dp))
-        Text(title, style = MaterialTheme.typography.headlineMedium,
-            color = MaterialTheme.colorScheme.onBackground)
+        Spacer(Modifier.height(10.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.W600, color = MaterialTheme.colorScheme.onBackground)
         if (subtitle != null) {
             Spacer(Modifier.height(4.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium,
+            Text(subtitle, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }
     }
@@ -105,10 +120,10 @@ fun M3EEmptyState(glyph: M3EIconGlyph, title: String, caption: String? = null,
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         M3EIcon(glyph, size = M3EIconSize.HERO,
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f))
-        Text(title, style = MaterialTheme.typography.titleLarge,
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
+        Text(title, style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface)
-        caption?.let { Text(it, style = MaterialTheme.typography.bodyMedium,
+        caption?.let { Text(it, style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)) }
     }
 }
@@ -137,7 +152,6 @@ fun M3EField(value: String, onValueChange: (String) -> Unit, placeholder: String
         colors = FilterChipDefaults.filterChipColors())
 }
 
-/** 列表项进场：spring 驱动的渐显 + 轻微上移，替代生硬的瞬间出现。 */
 @Composable
 fun M3ERow(modifier: Modifier = Modifier, headline: @Composable () -> Unit,
            supporting: @Composable () -> Unit = {}, leading: @Composable () -> Unit = {},
@@ -145,19 +159,21 @@ fun M3ERow(modifier: Modifier = Modifier, headline: @Composable () -> Unit,
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val a by animateFloatAsState(if (shown) 1f else 0f, spring(stiffness = 300f), label = "row")
-    Surface(modifier = modifier.graphicsLayer { alpha = a; translationY = (1f - a) * 18f },
+    Surface(modifier = modifier.graphicsLayer { alpha = a; translationY = (1f - a) * 14f },
         shape = MaterialTheme.shapes.extraSmall, color = Color.Transparent, onClick = onClick) {
-        ListItem(headlineContent = headline, supportingContent = supporting,
+        ListItem(colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            headlineContent = headline, supportingContent = supporting,
             leadingContent = leading, trailingContent = trailing)
     }
 }
 
-/** 悬浮底栏：整块 pill 浮于内容之上，四角 large，符合 §3.2 的 tray 语义但完全悬浮。 */
+/** 悬浮底栏：半透明玻璃 pill，细描边 + 轻阴影，浮于内容之上。 */
 @Composable
 fun M3EFloatingBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
-    Surface(modifier = modifier, shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        shadowElevation = 12.dp, tonalElevation = 4.dp,
+    Surface(modifier = modifier.border(1.dp, hairline, MaterialTheme.shapes.large),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.92f),
+        shadowElevation = 6.dp, tonalElevation = 0.dp,
         content = { Row(verticalAlignment = Alignment.CenterVertically, content = content) })
 
 @Composable fun M3ENavigationBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) =
@@ -173,32 +189,38 @@ fun M3EFloatingBar(modifier: Modifier = Modifier, content: @Composable RowScope.
         spring(stiffness = 400f), label = "fab")
     FloatingActionButton(onClick = onClick, modifier = modifier.scale(scale),
         interactionSource = interaction, shape = MaterialTheme.shapes.full,
-        containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) {
+        containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
+        elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp)) {
         M3EIcon(glyph, size = M3EIconSize.NAV) }
 }
 
-/** 按压时弹簧收缩，松手回弹；不再是一成不变的静态按钮。 */
+/** 固定高度、按压弹簧收缩；主按钮用主色，次级用描边，不再满屏实色块。 */
 @Composable fun M3EPillButton(onClick: () -> Unit, label: String, modifier: Modifier = Modifier,
                               filled: Boolean = true) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.94f else 1f,
+    val scale by animateFloatAsState(if (pressed) 0.95f else 1f,
         spring(stiffness = 420f), label = "button")
+    val shape = MaterialTheme.shapes.full
     if (filled) {
-        Button(onClick = onClick, modifier = modifier.scale(scale),
-            interactionSource = interaction, shape = MaterialTheme.shapes.full) {
+        Button(onClick = onClick, modifier = modifier.scale(scale).height(42.dp),
+            interactionSource = interaction, shape = shape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary),
+            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp)) {
             Text(label, style = MaterialTheme.typography.labelMedium) }
     } else {
-        androidx.compose.material3.OutlinedButton(onClick = onClick, modifier = modifier.scale(scale),
-            interactionSource = interaction, shape = MaterialTheme.shapes.full) {
+        OutlinedButton(onClick = onClick, modifier = modifier.scale(scale).height(42.dp),
+            interactionSource = interaction, shape = shape) {
             Text(label, style = MaterialTheme.typography.labelMedium) }
     }
 }
 
 @Composable fun M3EPillProgress(modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.full)
+    Box(modifier = modifier.fillMaxWidth().height(4.dp).clip(MaterialTheme.shapes.full)
         .background(MaterialTheme.colorScheme.surfaceContainer)) {
-        Box(Modifier.size(width = 64.dp, height = 6.dp).clip(MaterialTheme.shapes.full)
+        Box(Modifier.size(width = 64.dp, height = 4.dp).clip(MaterialTheme.shapes.full)
             .background(MaterialTheme.colorScheme.primary))
     }
 }

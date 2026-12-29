@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Rect
+import android.os.Build
 import android.os.Bundle
 import android.text.method.ScrollingMovementMethod
 import android.widget.LinearLayout
@@ -50,6 +52,30 @@ class MainActivity : ComponentActivity() {
             }
             DebugLog.d("setContent: returned ok")
         }.onFailure { DebugLog.e("setContent failed", it) }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyGestureExclusions()
+    }
+
+    /**
+     * 全面屏手势适配：把左右边缘上部的「侧滑返回」敏感区划为应用独占区（API 29+）。
+     * 底部上滑回桌面的系统手势不受影响；即便用户在未覆盖区域触发返回，
+     * Compose 的 BackHandler 也会先走应用内路由栈并弹出退出确认，不会一下退出。
+     */
+    private fun applyGestureExclusions() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        runCatching {
+            val dm = resources.displayMetrics
+            val w = dm.widthPixels
+            val edge = (24 * dm.density).toInt()
+            // 系统对每个边缘的 exclusion 高度有上限（约 200dp），超出会被忽略
+            val h = (200 * dm.density).toInt().coerceAtMost(dm.heightPixels / 3)
+            window.decorView.systemGestureExclusionRects = listOf(
+                Rect(0, 0, edge, h),
+                Rect(w - edge, 0, w, h))
+        }.onFailure { DebugLog.e("gesture exclusion failed", it) }
     }
 
     /** 用平台 AlertDialog + TextView 展示崩溃堆栈，提供复制/分享，不经过任何 Compose 代码。 */

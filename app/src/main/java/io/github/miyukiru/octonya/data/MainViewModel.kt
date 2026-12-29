@@ -100,6 +100,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setScale(v: Float) = viewModelScope.launch { store.setScale(v) }
     fun setSyntax(v: String) = viewModelScope.launch { store.setSyntax(v) }
     fun setExpressive(v: Boolean) = viewModelScope.launch { store.setExpressive(v) }
+    fun setLightMode(v: Boolean) = viewModelScope.launch { store.setLightMode(v) }
     fun setIcon(v: Int) = viewModelScope.launch { store.setIcon(v) }
     fun setMirror(v: String) = viewModelScope.launch { store.setMirror(v) }
     fun setMirrorCustom(v: String) = viewModelScope.launch { store.setMirrorCustom(v) }
@@ -142,6 +143,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ---- 仓库详情 ----
+    /** 支持粘贴 https://github.com/owner/repo（含 tree/blob 子路径、.git、末尾斜杠）直接打开仓库。 */
+    fun openRepoByUrl(url: String, onOpened: () -> Unit = {}) {
+        val clean = url.trim().removeSuffix(".git").trimEnd('/')
+        val m = Regex("(?:https?://)?(?:www\.)?github\.com/([^/\s]+)/([^/\s#?]+)", RegexOption.IGNORE_CASE).find(clean)
+            ?: Regex("^([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$").find(clean)
+        if (m == null) { _ui.update { it.copy(error = "无法识别仓库链接，请粘贴 GitHub 仓库地址或 owner/name") }; return }
+        val o = m.groupValues[1]; val r = m.groupValues[2]
+        viewModelScope.launch {
+            _ui.update { it.copy(loading = true) }
+            runCatching { api.repository(o, r) }
+                .onSuccess { repo ->
+                    _ui.update { it.copy(loading = false, searchQuery = "") }
+                    openRepo(repo); onOpened()
+                }
+                .onFailure { e ->
+                    _ui.update { it.copy(loading = false, searchQuery = "$o/$r") }
+                    search(); onOpened()
+                }
+        }
+    }
+
     fun openRepo(repo: Repo) {
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }; val r = repo.name
         _ui.update { it.copy(selectedRepo = repo, treePath = "") }

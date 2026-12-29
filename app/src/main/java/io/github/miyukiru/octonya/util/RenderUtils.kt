@@ -21,6 +21,8 @@ sealed class MdBlock {
     data class Quote(val text: String) : MdBlock()
     data object Rule : MdBlock()
     data class Image(val alt: String, val url: String) : MdBlock()
+    data class Table(val header: List<String>, val rows: List<List<String>>,
+                     val align: List<Int>) : MdBlock()
 }
 
 fun parseMarkdown(src: String): List<MdBlock> {
@@ -32,41 +34,56 @@ fun parseMarkdown(src: String): List<MdBlock> {
             paragraph.clear()
         }
     }
-    var inFence = false
-    var fenceLang = ""
-    val code = mutableListOf<String>()
-    var listIndex = 0
-    for (raw in src.lines()) {
+    fun cells(line: String): List<String> = line.trim().trim('|').split('|').map { it.trim() }
+    fun isDivider(line: String): Boolean {
+        val c = cells(line)
+        return c.isNotEmpty() && c.all { Regex("^:?-{3,}:?$").matches(it) }
+    }
+    val lines = src.lines()
+    var idx = 0
+    while (idx < lines.size) {
+        val raw = lines[idx]
         val line = raw.trimEnd()
-        if (line.trim().startsWith("```")) {
-            if (inFence) {
-                out += MdBlock.Code(fenceLang, code.joinToString("\n"))
-                code.clear(); fenceLang = ""; inFence = false
-            } else {
-                flush(); listIndex = 0
-                fenceLang = line.trim().removePrefix("```").trim()
-                inFence = true
+        // 表格：| 表头 | 紧跟 | --- | 分隔行
+        if (line.trim().startsWith("|") && idx + 1 < lines.size && isDivider(lines[idx + 1])) {
+            flush()
+            val header = cells(line)
+            val align = cells(lines[idx + 1]).map { c ->
+                when { c.startsWith(":") && c.endsWith(":") -> 1; c.endsWith(":") -> 2; else -> 0 }
             }
+            idx += 2
+            val rows = mutableListOf<List<String>>()
+            while (idx < lines.size && lines[idx].trim().startsWith("|")) {
+                rows += cells(lines[idx]); idx++
+            }
+            out += MdBlock.Table(header, rows, align)
             continue
         }
-        if (inFence) { code += raw; continue }
-        if (line.isBlank()) { flush(); listIndex = 0; continue }
-        if (Regex("^\\s*([-*_]\\s*){3,}$").matches(line)) { flush(); out += MdBlock.Rule; continue }
+        if (line.trim().startsWith("```")) {
+            flush()
+            val lang = line.trim().removePrefix("```").trim()
+            val code = mutableListOf<String>(); idx++
+            while (idx < lines.size && !lines[idx].trim().startsWith("```")) { code += lines[idx]; idx++ }
+            if (idx < lines.size) idx++
+            out += MdBlock.Code(lang, code.joinToString("\n"))
+            continue
+        }
+        if (line.isBlank()) { flush(); idx++; continue }
+        if (Regex("^\\s*([-*_]\\s*){3,}$").matches(line)) { flush(); out += MdBlock.Rule; idx++; continue }
         val h = Regex("^(#{1,6})\\s+(.*)$").find(line)
-        if (h != null) { flush(); listIndex = 0
-            out += MdBlock.Heading(h.groupValues[1].length, h.groupValues[2].trim()); continue }
+        if (h != null) { flush(); out += MdBlock.Heading(h.groupValues[1].length, h.groupValues[2].trim()); idx++; continue }
         val ul = Regex("^\\s*[-*+]\\s+(.*)$").find(line)
-        if (ul != null) { flush(); out += MdBlock.ListItem(ul.groupValues[1], false, 0); continue }
+        if (ul != null) { flush(); out += MdBlock.ListItem(ul.groupValues[1], false, 0); idx++; continue }
         val ol = Regex("^\\s*(\\d+)[.)]\\s+(.*)$").find(line)
-        if (ol != null) { flush(); listIndex = ol.groupValues[1].toIntOrNull() ?: 1
-            out += MdBlock.ListItem(ol.groupValues[2], true, listIndex); continue }
+        if (ol != null) { flush(); out += MdBlock.ListItem(ol.groupValues[2], true,
+            ol.groupValues[1].toIntOrNull() ?: 1); idx++; continue }
         val q = Regex("^\\s*>\\s?(.*)$").find(line)
-        if (q != null) { flush(); listIndex = 0; out += MdBlock.Quote(q.groupValues[1]); continue }
+        if (q != null) { flush(); out += MdBlock.Quote(q.groupValues[1]); idx++; continue }
         val img = Regex("^!\\[([^]]*)]\\(([^)]+)\\)$").find(line.trim())
-        if (img != null) { flush(); out += MdBlock.Image(img.groupValues[1], img.groupValues[2]); continue }
+        if (img != null) { flush(); out += MdBlock.Image(img.groupValues[1], img.groupValues[2]); idx++; continue }
         paragraph += line.trim()
+        idx++
     }
-    if (inFence && code.isNotEmpty()) out += MdBlock.Code(fenceLang, code.joinToString("\n"))
     flush()
     return out
 }
@@ -124,19 +141,20 @@ fun highlightCode(code: String, p: SyntaxPalette): AnnotatedString = buildAnnota
 
 val CodeFont: FontFamily = M3ECodeFamily
 
-/** diff 渲染：+ / - / @@ / 上下文，颜色全部来自 SyntaxPalette。 */
-fun renderDiff(patch: String, p: SyntaxPalette): AnnotatedString = buildAnnotatedString {
-    patch.lines().forEach { line ->
-        val c = when {
-            line.startsWith("+++") || line.startsWith("---") -> p.type
-            line.startsWith("+") -> p.added
-            line.startsWith("-") -> p.deleted
-            line.startsWith("@@") -> p.keyword
-            else -> p.fg
-        }
-        withStyle(SpanStyle(color = c, fontFamily = M3ECodeFamily)) { append(line) }
-        append('\n')
+/** diff 逐行模型：kind 决定文字色与整行背景色块（不再是只给文字上色的 SpanStyle）。 */
+enum class DiffKind { ADD, DELETE, HUNK, META, CONTEXT }
+data class DiffLine(val text: String, val kind: DiffKind)
+
+fun parseDiffLines(patch: String): List<DiffLine> = patch.lines().map { line ->
+    val kind = when {
+        line.startsWith("+++") || line.startsWith("---") || line.startsWith("diff --git") ||
+            line.startsWith("index ") || line.startsWith("new file") || line.startsWith("deleted file") -> DiffKind.META
+        line.startsWith("+") -> DiffKind.ADD
+        line.startsWith("-") -> DiffKind.DELETE
+        line.startsWith("@@") -> DiffKind.HUNK
+        else -> DiffKind.CONTEXT
     }
+    DiffLine(line, kind)
 }
 
 val MIRRORS = listOf(

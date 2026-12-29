@@ -30,7 +30,8 @@ data class AppSettings(
     val iconPreset: Int = 4,
     val mirrorId: String = "direct", val mirrorCustom: String = "",
     val deviceClientId: String = "",
-    val aboutShown: Boolean = false
+    val aboutShown: Boolean = false,
+    val lightMode: Boolean = false
 )
 
 class SettingsStore(private val context: Context) {
@@ -50,6 +51,7 @@ class SettingsStore(private val context: Context) {
         private val MIRROR_CUSTOM = stringPreferencesKey("mirror_custom")
         private val CLIENT_ID = stringPreferencesKey("device_client_id")
         private val ABOUT_SHOWN = booleanPreferencesKey("about_shown")
+        private val LIGHT_MODE = booleanPreferencesKey("light_mode")
     }
 
     val settings: Flow<AppSettings> = context.ds.data
@@ -62,7 +64,7 @@ class SettingsStore(private val context: Context) {
             syntaxId = p[SYNTAX] ?: "one_dark_pro", expressive = p[EXPRESSIVE] ?: false,
             iconPreset = p[ICON] ?: 4, mirrorId = p[MIRROR] ?: "direct",
             mirrorCustom = p[MIRROR_CUSTOM] ?: "", deviceClientId = p[CLIENT_ID] ?: "",
-            aboutShown = p[ABOUT_SHOWN] ?: false) }
+            aboutShown = p[ABOUT_SHOWN] ?: false, lightMode = p[LIGHT_MODE] ?: false) }
 
     private suspend fun edit(block: MutablePreferences.() -> Unit) { context.ds.edit { it.block() } }
 
@@ -79,6 +81,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setMirrorCustom(v: String) = edit { set(MIRROR_CUSTOM, v) }
     suspend fun setClientId(v: String) = edit { set(CLIENT_ID, v) }
     suspend fun setAboutShown(v: Boolean) = edit { set(ABOUT_SHOWN, v) }
+    suspend fun setLightMode(v: Boolean) = edit { set(LIGHT_MODE, v) }
 }
 
 object TokenCache { @Volatile var token: String? = null }

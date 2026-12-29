@@ -90,17 +90,20 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                         onClick = { vm.openTreePath(state.treePath.substringBeforeLast('/', "")) }, label = "上一级")
                 } }
                 val prefix = if (state.treePath.isEmpty()) "" else "${state.treePath}/"
+                // git/trees 递归结果里目录项本身也在列表中（type=tree），必须优先按 type 判定，
+                // 否则 "app" 这类无斜杠目录会被当成文件打开，显示「二进制或无法解码的文件」。
                 val children = state.tree.mapNotNull { item ->
-                    val p = item.path
-                    if (!p.startsWith(prefix)) return@mapNotNull null
-                    val rest = p.removePrefix(prefix)
+                    val path = item.path
+                    if (!path.startsWith(prefix) || path == state.treePath) return@mapNotNull null
+                    val rest = path.removePrefix(prefix)
                     if (rest.isEmpty()) return@mapNotNull null
-                    if (rest.contains('/')) {
+                    if (item.type == "tree" || rest.contains('/')) {
                         val dir = rest.substringBefore('/')
                         if (dir == state.treePath.substringAfterLast('/', "")) return@mapNotNull null
-                        Triple("$prefix$dir", true, 0L)
-                    } else Triple(p, false, item.size)
-                }.distinctBy { it.first }.sortedWith(compareBy({ !it.second }, { it.first }))
+                        Triple(prefix + dir, true, 0L)
+                    } else Triple(path, false, item.size)
+                }.distinctBy { it.first }
+                    .sortedWith(compareBy({ !it.second }, { it.first }))
                 items(children, key = { it.first }) { (path, isDir, size) ->
                     M3ERow(Modifier.fillMaxWidth(), onClick = {
                         if (isDir) vm.openTreePath(path) else { vm.openFile(path); nav("file") } },

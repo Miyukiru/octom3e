@@ -2,6 +2,7 @@ package io.github.miyukiru.octonya.theme
 
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /** §2.1 SINGLE SOURCE OF TRUTH — 全工程唯一允许出现 Color(0xFF...) 的文件（§1.1 / §7）。 */
@@ -96,17 +97,52 @@ enum class SyntaxPreset(val id: String, val label: String, val palette: SyntaxPa
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } ?: ONE_DARK_PRO }
 }
 
-fun mapToMaterialColorScheme(c: M3EColorTokens): ColorScheme = darkColorScheme(
-    primary = c.primary, onPrimary = c.onPrimary,
-    primaryContainer = c.primary, onPrimaryContainer = c.onPrimary,
-    secondary = c.secondary, onSecondary = c.background,
-    secondaryContainer = c.surfaceContainer, onSecondaryContainer = c.inverseSurface,
-    tertiary = c.tertiary, onTertiary = c.background,
-    tertiaryContainer = c.surfaceContainer, onTertiaryContainer = c.inverseSurface,
-    background = c.background, onBackground = c.inverseSurface,
-    surface = c.surface, onSurface = c.inverseSurface,
-    surfaceVariant = c.surfaceContainer, onSurfaceVariant = c.inverseSurface,
-    surfaceContainer = c.surfaceContainer, outline = c.outlineSafe, outlineVariant = c.outlineSafe,
-    inverseSurface = c.inverseSurface, inverseOnSurface = c.background,
-    error = c.error, onError = c.background, errorContainer = c.error, onErrorContainer = c.background,
-    scrim = c.background)
+/** 浅色模式：由暗色令牌派生，保持主色色相但加深以保证白底对比度，表面层换成浅灰阶。 */
+fun lightTokens(d: M3EColorTokens): M3EColorTokens {
+    fun deepen(c: Color): Color = Color(
+        red = c.red * 0.62f, green = c.green * 0.58f, blue = c.blue * 0.62f,
+        alpha = 1f, colorSpace = c.colorSpace)
+    val bg = Color(0xFFFBFBFE.toInt())
+    val sf = Color(0xFFFFFFFF.toInt())
+    val cont = Color(0xFFF1F1F7.toInt())
+    val ink = Color(0xFF1B1B23.toInt())
+    return M3EColorTokens(
+        background = bg, surface = sf, surfaceContainer = cont,
+        primary = deepen(d.primary), secondary = deepen(d.secondary),
+        tertiary = deepen(d.tertiary), error = deepen(d.error),
+        onPrimary = Color(0xFFFFFFFF.toInt()), outline = Color(0xFFB9B9C6.toInt()),
+        inverseSurface = ink, outlineSafe = Color(0xFF8A8A99.toInt()))
+}
+
+fun mapToMaterialColorScheme(c0: M3EColorTokens, light: Boolean = false): ColorScheme {
+    val c = if (light) lightTokens(c0) else c0
+    return if (light) lightColorScheme(
+        primary = c.primary, onPrimary = c.onPrimary,
+        primaryContainer = c.primary.copy(alpha = 0.16f), onPrimaryContainer = c.primary,
+        secondary = c.secondary, onSecondary = c.background,
+        secondaryContainer = c.surfaceContainer, onSecondaryContainer = c.inverseSurface,
+        tertiary = c.tertiary, onTertiary = c.background,
+        tertiaryContainer = c.surfaceContainer, onTertiaryContainer = c.inverseSurface,
+        background = c.background, onBackground = c.inverseSurface,
+        surface = c.surface, onSurface = c.inverseSurface,
+        surfaceVariant = c.surfaceContainer, onSurfaceVariant = c.inverseSurface,
+        surfaceContainer = c.surfaceContainer, outline = c.outlineSafe, outlineVariant = c.outlineSafe,
+        inverseSurface = c.inverseSurface, inverseOnSurface = c.background,
+        error = c.error, onError = c.background, errorContainer = c.error, onErrorContainer = c.background,
+        scrim = c.background
+    ) else darkColorScheme(
+        primary = c.primary, onPrimary = c.onPrimary,
+        primaryContainer = c.primary.copy(alpha = 0.16f), onPrimaryContainer = c.primary,
+        secondary = c.secondary, onSecondary = c.background,
+        secondaryContainer = c.surfaceContainer, onSecondaryContainer = c.inverseSurface,
+        tertiary = c.tertiary, onTertiary = c.background,
+        tertiaryContainer = c.surfaceContainer, onTertiaryContainer = c.inverseSurface,
+        background = c.background, onBackground = c.inverseSurface,
+        surface = c.surface, onSurface = c.inverseSurface,
+        surfaceVariant = c.surfaceContainer, onSurfaceVariant = c.inverseSurface,
+        surfaceContainer = c.surfaceContainer, outline = c.outlineSafe, outlineVariant = c.outlineSafe,
+        inverseSurface = c.inverseSurface, inverseOnSurface = c.background,
+        error = c.error, onError = c.background, errorContainer = c.error, onErrorContainer = c.background,
+        scrim = c.background
+    )
+}

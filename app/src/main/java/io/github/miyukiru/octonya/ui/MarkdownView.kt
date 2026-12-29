@@ -95,6 +95,47 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier) {
                     .background(fg.copy(alpha = 0.15f)))
                 is MdBlock.Image -> AsyncImage(model = block.url, contentDescription = block.alt,
                     modifier = Modifier.fillMaxWidth())
+                is MdBlock.Table -> MdTable(block)
+            }
+        }
+    }
+}
+
+/** 表格：表头浅色铺底、行间细分隔线、单元格按对齐方式排版，横向可滚动。 */
+@Composable
+private fun MdTable(block: MdBlock.Table) {
+    val line = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
+    val headBg = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+    val cols = block.header.size.coerceAtLeast(1)
+    Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        .background(line, MaterialTheme.shapes.small)) {
+        Row(Modifier.background(headBg)) {
+            block.header.forEachIndexed { i, cell ->
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                    Text(cell, style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontFamily = CodeFont,
+                        textAlign = if (block.align.getOrNull(i) == 1) androidx.compose.ui.text.style.TextAlign.Center
+                        else if (block.align.getOrNull(i) == 2) androidx.compose.ui.text.style.TextAlign.End
+                        else androidx.compose.ui.text.style.TextAlign.Start,
+                        modifier = Modifier.fillMaxWidth())
+                }
+            }
+        }
+        block.rows.forEachIndexed { ri, row ->
+            Row(Modifier.fillMaxWidth()
+                .background(if (ri % 2 == 0) MaterialTheme.colorScheme.surface
+                    else MaterialTheme.colorScheme.surfaceContainer)) {
+                for (i in 0 until cols) {
+                    Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 7.dp)) {
+                        Text(row.getOrNull(i).orEmpty(), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            textAlign = if (block.align.getOrNull(i) == 1) androidx.compose.ui.text.style.TextAlign.Center
+                            else if (block.align.getOrNull(i) == 2) androidx.compose.ui.text.style.TextAlign.End
+                            else androidx.compose.ui.text.style.TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth())
+                    }
+                }
             }
         }
     }

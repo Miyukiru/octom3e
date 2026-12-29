@@ -29,12 +29,16 @@ import io.github.miyukiru.octonya.ui.components.M3ERow
 @Composable
 fun SearchScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
-        PageHeader("搜索仓库", "按关键词或 owner/name 查找")
+        PageHeader("搜索仓库", "支持关键词、owner/name 与 GitHub 仓库链接")
         M3EField(value = state.searchQuery, onValueChange = vm::onSearchQueryChange,
             placeholder = "owner/name 或关键词", modifier = Modifier.fillMaxWidth(),
             leadingGlyph = M3EIconGlyph.SEARCH)
-        M3EPillButton(onClick = vm::search, label = "搜索",
-            modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
+        M3EPillButton(onClick = {
+            val q = state.searchQuery.trim()
+            val isLink = q.contains("github.com/", true) ||
+                Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(q)
+            if (isLink) vm.openRepoByUrl(q) { nav("repo") } else vm.search()
+        }, label = "搜索 / 打开仓库链接", modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
         if (state.loading) M3EPillProgress(Modifier.padding(top = 12.dp))
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {

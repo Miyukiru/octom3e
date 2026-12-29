@@ -36,6 +36,7 @@ fun M3ETheme(
     expressive: Boolean = false,
     scale: Float = 1f,
     backgroundImage: String? = null,
+    light: Boolean = false,
     content: @Composable () -> Unit
 ) {
     Crossfade(targetState = preset to custom, label = "m3e-theme", animationSpec = spring(stiffness = 300f)) { (p, c) ->
@@ -53,7 +54,7 @@ fun M3ETheme(
             LocalSyntaxPalette provides syntax.palette,
             LocalDensity provides scaled
         ) {
-            MaterialTheme(colorScheme = mapToMaterialColorScheme(colors), shapes = shapes, typography = typography) {
+            MaterialTheme(colorScheme = mapToMaterialColorScheme(colors, light), shapes = shapes, typography = typography) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     if (backgroundImage != null) {
                         AsyncImage(

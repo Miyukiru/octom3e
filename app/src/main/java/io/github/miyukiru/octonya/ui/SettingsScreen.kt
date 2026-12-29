@@ -103,6 +103,11 @@ fun SettingsScreen(vm: MainViewModel, state: UiState) {
                     modifier = Modifier.weight(1f).padding(start = 12.dp))
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("浅色模式", style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
+                Switch(checked = s.lightMode, onCheckedChange = vm::setLightMode)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("More Expressive", style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
                 Switch(checked = s.expressive, onCheckedChange = vm::setExpressive)

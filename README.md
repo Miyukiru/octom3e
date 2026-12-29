@@ -82,3 +82,13 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **UI 与动画**：新增 `SectionCard` / `PageHeader` / `M3EEmptyState` 统一分组与页面层级；按钮按压弹簧缩放、选中 chip 弹性放大、列表项渐显上移、页面切换 `Crossfade(spring)`、导航图标弹性缩放；`M3EChip` / `M3EPillButton` 不再强制 `uppercase()`，中英混排更整齐。
 - **README 渲染**：改为结构化块解析（`parseMarkdown` + `MarkdownView`），标题/列表/引用/代码块分别排版，代码块独立铺底并用等宽语法高亮，链接只显示文字不再把 URL 拼进正文。
 - **头像与网页登录**：GitHub REST API 不提供头像上传接口，应用内无法修改头像；跳浏览器打开 `github.com/settings/profile` 需要**单独在浏览器登录 GitHub 网页账号**，App 的访问令牌不会同步到浏览器。设置页文案已明确说明。应用内登录仍支持 PAT 与 OAuth Device Flow 两种方式。
+
+### 全面屏手势、浅色模式与内容渲染修复
+
+- **全面屏手势**：API 29+ 将左右边缘上部划为 `systemGestureExclusionRects` 应用独占区（底部上滑回桌面不受影响）；Compose `BackHandler` 始终接管返回，顺序为「关弹窗 → 退路由栈 → 回主页 → 弹出退出确认」，侧滑不再一下退出应用。退出弹窗提供「确认退出 / 继续使用」。
+- **浅色模式**：由暗色令牌派生 `lightTokens`，设置页新增「浅色模式」开关，`M3ETheme(light=)` 驱动 `lightColorScheme`。
+- **链接搜索**：搜索框支持 `https://github.com/owner/repo`（含 tree/blob 子路径、.git）与 `owner/name` 直接打开仓库。
+- **项目目录结构**：git/trees 递归结果里的目录项按 `type=tree` 判定，不再把 `app` 这类目录当文件打开并显示「二进制或无法解码的文件」。
+- **Markdown 表格 / .md 渲染**：`parseMarkdown` 新增 `Table` 块（表头铺底、行间分隔、对齐、横向滚动），`MarkdownView` 渲染表格；文件预览页对 `.md` 提供「渲染预览 / 查看源码」切换。
+- **diff 色块**：改为 `parseDiffLines` 逐行模型，`+` / `−` / `@@` 行整行铺红绿/紫底色块，不再只给文字上色。
+- **UI 重构**：细描边玻璃卡片、1px hairline、分组卡统一节奏、固定高度按钮、按压弹簧与页面 Crossfade；收敛为简洁克制的大厂风格。参考 M3E-Skills（Material 3 Expressive 动效/形状/分组原则）与 prism_ui（iOS 风格玻璃质感、连续圆角、克制动效）的设计思路，以 Jetpack Compose 原生实现（prism_ui 为 Flutter 库，不直接引入）。

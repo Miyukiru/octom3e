@@ -1,10 +1,15 @@
 package io.github.miyukiru.octonya.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -30,11 +35,13 @@ import io.github.miyukiru.octonya.theme.M3ETheme
 import io.github.miyukiru.octonya.theme.SyntaxPreset
 import io.github.miyukiru.octonya.theme.ThemePreset
 import io.github.miyukiru.octonya.theme.customTokens
+import io.github.miyukiru.octonya.ui.components.M3EDialog
 import io.github.miyukiru.octonya.ui.components.M3EFab
 import io.github.miyukiru.octonya.ui.components.M3EFloatingBar
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import io.github.miyukiru.octonya.ui.components.M3EPillButton
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
 import io.github.miyukiru.octonya.debug.DebugLog
 
@@ -64,16 +71,44 @@ fun OctoNyaApp(vm: MainViewModel) {
     }
 
     var crash by remember { mutableStateOf(DebugLog.crashReport()) }
+    var showExit by remember { mutableStateOf(false) }
+
+    // 全面屏手势 / 物理返回键统一收口：先关弹窗 → 再退路由栈 → 最后才询问退出。
+    // 始终 enabled，覆盖系统默认的直接 finish 行为，避免边缘侧滑一下就退出应用。
+    BackHandler(enabled = true) {
+        when {
+            showExit -> showExit = false
+            crash != null -> { DebugLog.clearCrash(); crash = null }
+            state.showAbout -> vm.dismissAbout()
+            stack.isNotEmpty() -> back()
+            route != "home" -> { stack.clear(); route = "home" }
+            else -> showExit = true
+        }
+    }
 
     M3ETheme(
         preset = ThemePreset.of(s.themeId),
         custom = customTokens(s.customPrimary, s.customBackground, s.customSurface, s.customAccent),
         syntax = SyntaxPreset.of(s.syntaxId),
-        expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage) {
+        expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage,
+        light = s.lightMode) {
         crash?.let { report ->
             CrashReportDialog(report) { DebugLog.clearCrash(); crash = null }
         }
         if (state.showAbout) AboutDialog(onDismiss = vm::dismissAbout)
+        if (showExit) M3EDialog(
+            onDismiss = { showExit = false },
+            title = { Text("退出 OctoNya？") },
+            text = {
+                Text("检测到返回手势，已为你拦截，避免误滑退出。\n\n" +
+                    "点击「确认退出」关闭应用；选择「继续使用」或再按一次返回即可留在应用内。")
+            },
+            confirm = {
+                Row {
+                    M3EPillButton(onClick = { ctx.findActivity()?.finish() }, label = "确认退出")
+                    M3EPillButton(onClick = { showExit = false }, label = "继续使用", filled = false)
+                }
+            })
 
         if (s.token == null) {
             LoginScreen(vm = vm, state = state)
@@ -127,4 +162,10 @@ fun OctoNyaApp(vm: MainViewModel) {
                 M3ESnackbar(it.visuals.message) }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
