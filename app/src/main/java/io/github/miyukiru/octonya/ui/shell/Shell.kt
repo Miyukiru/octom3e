@@ -58,7 +58,7 @@ fun ShellTopBar(
     Row(modifier.fillMaxWidth().height(56.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (leadingGlyph != null) {
-            ShellIconButton(leadingGlyph, onLeading ?: {})
+            ShellIconButton(leadingGlyph, onClick = onLeading ?: {})
             Spacer(Modifier.width(12.dp))
         }
         Column(Modifier.weight(1f)) {
