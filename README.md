@@ -171,3 +171,8 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 新页面 `FollowListScreen`：一个分组框内两格矢量分段（粉丝 / 关注，各带资料条总数），用户行展示圆形头像、login、姓名或简介，点击在应用内网页会话打开其 GitHub 主页；右上角单一刷新入口。
 - 主页资料条右侧新增矢量入口进入该页，默认落在「粉丝」；切换分段会重新拉取，不跳回顶部。
 - 同时修复 Dock 手势闭包快照问题：`pointerInput(slots)` 不随 selected/onSelect 重启，闭包持有首次组合的 `selected=0`，导致滑回「我的」时只吸附胶囊、不调用切页回调；改用 `rememberUpdatedState` 且松手无条件切页。
+
+### 按钮风格统一：去掉实心紫色背景
+
+- `ShellButton` 不再按 `filled` 分成「主色实心胶囊」与「描边胶囊」两套外观，全应用统一为：透明容器 + 1dp 细描边 + 主色矢量图标 + 普通文字色，仅保留按压缩放反馈。`filled` 参数保留以兼容既有调用点，但不再造成视觉分叉。
+- 抽出公共 `SheetActionRow`：一个分组框内等宽两格、1px 分隔线、每格统一「矢量图标 + 文字」，供「关于声明」「退出 OctoNya」「退出登录」三处弹层共用。退出弹窗原先在 `Box` 里直接放两枚按钮加 `Spacer`，没有 Row 包裹导致重叠成「白椭圆框套紫色按钮」，现在彻底消失。

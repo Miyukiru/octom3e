@@ -364,30 +364,24 @@ fun ShellButton(
     val scale by animateFloatAsState(if (pressed) 0.95f else 1f,
         PageMotion.tactile, label = "btn")
     val shape = MaterialTheme.shapes.full
-    val m = modifier.scale(scale).height(40.dp)
-    val content: @Composable () -> Unit = {
+    // 全应用按钮统一为同一套外观：无实心紫色背景，透明容器 + 细描边 +
+    // 主色矢量图标 + 普通文字色。filled 参数保留以兼容既有调用点，但不再造成风格分叉。
+    Surface(onClick = onClick,
+        modifier = modifier.scale(scale).height(40.dp).border(1.dp, Hairline, shape),
+        shape = shape, color = Color.Transparent, interactionSource = interaction) {
         Box(contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center) {
                 if (glyph != null) {
                     M3EIcon(glyph, size = M3EIconSize.INLINE,
-                        tint = if (filled) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.primary)
+                        tint = MaterialTheme.colorScheme.primary)
                     if (label.isNotEmpty()) Spacer(Modifier.width(6.dp))
                 }
                 if (label.isNotEmpty()) Text(label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = if (filled) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurface)
+                    color = MaterialTheme.colorScheme.onSurface)
             }
         }
-    }
-    if (filled) {
-        Surface(onClick = onClick, modifier = m, shape = shape,
-            color = MaterialTheme.colorScheme.primary, interactionSource = interaction) { content() }
-    } else {
-        Surface(onClick = onClick, modifier = m.border(1.dp, Hairline, shape),
-            shape = shape, color = Color.Transparent, interactionSource = interaction) { content() }
     }
 }
 

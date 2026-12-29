@@ -44,6 +44,7 @@ import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.SheetActionRow
 import io.github.miyukiru.octonya.ui.shell.ShellDock
 import io.github.miyukiru.octonya.ui.shell.PageMotion
 import io.github.miyukiru.octonya.ui.shell.ShellDockItem
@@ -186,9 +187,10 @@ fun OctoNyaApp(vm: MainViewModel) {
         if (state.webUrl != null) WebSessionScreen(vm, state, back = { vm.closeWeb() })
         if (showExit) AppSheet(title = "退出 OctoNya？", onDismiss = { showExit = false },
             bottomBar = {
-                ShellButton("继续使用", { showExit = false }, filled = false, glyph = M3EIconGlyph.CHECK)
-                Spacer(Modifier.size(8.dp))
-                ShellButton("确认退出", { ctx.findActivity()?.finish() }, glyph = M3EIconGlyph.EXIT_TO_APP)
+                SheetActionRow(listOf(
+                    Triple("继续使用", M3EIconGlyph.CHECK) { showExit = false },
+                    Triple("确认退出", M3EIconGlyph.EXIT_TO_APP) { ctx.findActivity()?.finish() }
+                ))
             }) {
             Text("检测到返回手势，已为你拦截，避免误滑退出。",
                 style = MaterialTheme.typography.bodyMedium,

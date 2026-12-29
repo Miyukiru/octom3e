@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -126,6 +127,31 @@ fun AppSheet(
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Hairline))
                 Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)) {
                     bottomBar()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * 弹层底部统一操作条：一个分组框内等宽 N 格，1px 分隔线，
+ * 每格都是「矢量图标 + 文字」同一风格，无实心/描边差异、无嵌套椭圆框。
+ */
+@Composable
+fun SheetActionRow(actions: List<Triple<String, M3EIconGlyph, () -> Unit>>) {
+    ShellGroup {
+        Row(Modifier.fillMaxWidth().height(48.dp)) {
+            actions.forEachIndexed { i, (label, glyph, onClick) ->
+                if (i > 0) Box(Modifier.width(1.dp).height(48.dp).background(Hairline))
+                Row(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center) {
+                    M3EIcon(glyph, size = M3EIconSize.INLINE,
+                        tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text(label, style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1,
+                        color = MaterialTheme.colorScheme.onSurface)
                 }
             }
         }

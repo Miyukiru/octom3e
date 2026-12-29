@@ -1,17 +1,11 @@
 package io.github.miyukiru.octonya.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +24,7 @@ import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.SheetActionRow
 import io.github.miyukiru.octonya.ui.shell.ShellGroup
 import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
 import io.github.miyukiru.octonya.ui.shell.ShellListRow
@@ -51,17 +46,12 @@ fun AboutDialog(onDismiss: () -> Unit) {
         selectedTab = page,
         onTabSelected = { page = it },
         bottomBar = {
-            // 一个方框、两等宽格：风格完全一致，矢量图标 + 文字，中间 1px 分隔
-            ShellGroup {
-                Row(Modifier.fillMaxWidth().height(48.dp)) {
-                    SheetAction("复制仓库链接", M3EIconGlyph.CONTENT_COPY,
-                        Modifier.weight(1f)) { clip.setText(AnnotatedString(REPO_URL)) }
-                    Box(Modifier.width(1.dp).height(48.dp).background(
-                        MaterialTheme.colorScheme.outline.copy(alpha = 0.14f)))
-                    SheetAction("我知道了", M3EIconGlyph.CHECK,
-                        Modifier.weight(1f), onDismiss)
-                }
-            }
+            SheetActionRow(listOf(
+                Triple("复制仓库链接", M3EIconGlyph.CONTENT_COPY) {
+                    clip.setText(AnnotatedString(REPO_URL))
+                },
+                Triple("我知道了", M3EIconGlyph.CHECK, onDismiss)
+            ))
         }) {
         when (page) {
             0 -> {
@@ -146,19 +136,4 @@ private fun Para(text: String) {
 @Composable
 private fun Statement(title: String, body: String, glyph: M3EIconGlyph) {
     ShellListRow(title, subtitle = body, glyph = glyph)
-}
-
-/** 弹层底部方格操作：统一底色/文字/图标，无实心与描边的风格差异。 */
-@Composable
-private fun SheetAction(label: String, glyph: M3EIconGlyph,
-                        modifier: Modifier = Modifier, onClick: () -> Unit) {
-    Row(modifier.fillMaxHeight().clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center) {
-        M3EIcon(glyph, size = M3EIconSize.INLINE,
-            tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.size(8.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface)
-    }
 }

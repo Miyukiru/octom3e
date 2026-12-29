@@ -46,6 +46,7 @@ import io.github.miyukiru.octonya.ui.components.M3EField
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.CapsuleScaleSlider
+import io.github.miyukiru.octonya.ui.shell.SheetActionRow
 import io.github.miyukiru.octonya.ui.shell.ShellButton
 import io.github.miyukiru.octonya.ui.shell.ShellIconAction
 import io.github.miyukiru.octonya.ui.shell.SyntaxPreviewPanel
@@ -232,11 +233,10 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
     }
     if (confirmLogout) AppSheet(title = "退出登录？", onDismiss = { confirmLogout = false },
         bottomBar = {
-            ShellButton("继续使用", { confirmLogout = false }, filled = false,
-                glyph = M3EIconGlyph.CHECK)
-            Spacer(Modifier.size(8.dp))
-            ShellButton("确认退出", { confirmLogout = false; vm.logout() },
-                glyph = M3EIconGlyph.LOGOUT)
+            SheetActionRow(listOf(
+                Triple("继续使用", M3EIconGlyph.CHECK) { confirmLogout = false },
+                Triple("确认退出", M3EIconGlyph.LOGOUT) { confirmLogout = false; vm.logout() }
+            ))
         }) {
         Text("本机保存的访问令牌将被清除，下次启动需重新登录。",
             style = MaterialTheme.typography.bodyMedium,
