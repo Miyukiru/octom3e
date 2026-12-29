@@ -152,3 +152,9 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **新增两套应用图标**（第 5、6 套），默认使用新提供的第一张（第 5 套）：生成 5 档密度圆形 PNG、adaptive-icon 前景/深色背景、设置页预览，Manifest 新增 `.Icon5`/`.Icon6` alias，`IconSwitcher` 覆盖 1..6，设置页图标用居中的 FlowRow 自动换行、直接点图切换、无数字符号。原图四角白边用圆形蒙版抠成透明，adaptive 背景取样边缘深紫而非白色，避免系统遮罩外露白圈。
 - **液态玻璃 Dock**：参考 Glasmio（iOS 27 Liquid Glass 的 Jetpack Compose 复刻）、MeiloX、HyperPods-X 的双风格玻璃面板思路，用 Compose 原生近似实现玻璃材质：半透明渐变基底、顶部高光弧线、底部内阴影、跟随胶囊位置移动的折射光带；滑动胶囊本身带渐变高光与视差折射亮斑，拖动时按速度轻微横向拉伸（≤7%，表面张力感），松手无回弹吸附。形状、对齐、点击与拖动交互保持不变。
 - 说明：Glasmio 要求 API 33+ / JDK 21 / Android SDK 37 / NDK + CMake（AGSL 折射需 API 33），本工程 compileSdk 34、minSdk 26、目标设备 API 30，无法直接接入其 Maven 模块；因此取其视觉与交互原则用原生绘制近似，未引入依赖，也未使用任何受字体许可约束的资源。
+
+### Dock 滑动到「我的」不跳转 & 深色玻璃浑浊
+
+- 根因一：`Animatable.snapTo` 是 suspend，拖动事件里用 `scope.launch` 异步更新 `pos`，松手时 `onDragEnd` 直接读 `pos.value` 会拿到滞后值；一口气滑到最左槽时尤其明显，判成中间槽位。现改为同步维护 `lastDragPos`，拖动累加与松手吸附判定都用它，不依赖异步结果。
+- 根因二：滑到最左「我的」槽时手指贴近屏幕边缘，部分 ROM 把该次拖动派发为 `onDragCancel` 而非 `onDragEnd`，旧实现在 cancel 里无条件弹回原页面。现在 end / cancel 统一走同一个 `settle()`，按手指离开的位置吸附并切换。
+- 深色玻璃：原先固定 `Color.White` 大 alpha 的顶部渐变、高光弧线与折射光带叠在深色 surface 上，糊成一层灰白雾，浅色则天然通透。现按 `surfaceContainer.luminance()` 分深浅两套参数：深色改为主色微染 + 低不透明度（描边 0.09、高光 0.18、折射 0.07），浅色维持原明亮质感。

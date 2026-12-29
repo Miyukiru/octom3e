@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -209,18 +210,31 @@ fun ShellDock(
     val pos = remember { Animatable(selected.toFloat()) }
     val stretch = remember { Animatable(1f) }
     var dragging by remember { mutableStateOf(false) }
+    // 同步记录最后一次拖动位置。snapTo 是 suspend 且异步启动，松手时直接读 pos.value
+    // 会拿到滞后值（尤其一口气滑到最左「我的」槽）；拖动累加也改用此值，不依赖异步结果。
+    var lastDragPos by remember { mutableStateOf(selected.toFloat()) }
     val primary = MaterialTheme.colorScheme.primary
     val base = MaterialTheme.colorScheme.surfaceContainer
-    val glassTop = Color.White.copy(alpha = 0.24f)
-    val glassMid = base.copy(alpha = 0.52f)
-    val glassBottom = base.copy(alpha = 0.78f)
+    val light = base.luminance() > 0.5f
+    // 深色下大 alpha 的白色高光/折射光带会糊成一层灰雾，玻璃反而不通透；
+    // 改为主色微染 + 低不透明度，浅色维持原来的明亮质感。
+    val glassTop = if (light) Color.White.copy(alpha = 0.24f) else primary.copy(alpha = 0.10f)
+    val glassMid = base.copy(alpha = if (light) 0.52f else 0.40f)
+    val glassBottom = base.copy(alpha = if (light) 0.78f else 0.58f)
+    val rimAlpha = if (light) 0.22f else 0.09f
+    val highlightAlpha = if (light) 0.55f else 0.18f
+    val refractAlpha = if (light) 0.20f else 0.07f
+    val bottomShade = if (light) 0.14f else 0.30f
+    val capsuleTop = if (light) 0.30f else 0.14f
+    val capsuleRim = if (light) 0.62f else 0.24f
+    val capsuleSpot = if (light) 0.34f else 0.13f
 
     LaunchedEffect(selected) {
         if (!dragging) pos.animateTo(selected.toFloat(), PageMotion.soft)
     }
 
     Surface(modifier.width(248.dp).height(56.dp)
-        .border(1.dp, Color.White.copy(alpha = 0.22f), MaterialTheme.shapes.full),
+        .border(1.dp, Color.White.copy(alpha = rimAlpha), MaterialTheme.shapes.full),
         shape = MaterialTheme.shapes.full,
         color = Color.Transparent,
         shadowElevation = 8.dp, tonalElevation = 0.dp) {
@@ -232,45 +246,46 @@ fun ShellDock(
                 val r = CornerRadius(size.height / 2f, size.height / 2f)
                 drawRoundRect(
                     brush = Brush.verticalGradient(listOf(
-                        Color.White.copy(alpha = 0.55f), Color.Transparent)),
+                        Color.White.copy(alpha = highlightAlpha), Color.Transparent)),
                     cornerRadius = r, style = Stroke(width = 1.2f.dp.toPx()))
                 val slotPx = size.width / slots
                 val cx = (pos.value + 0.5f) * slotPx
                 drawRoundRect(
                     brush = Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.20f), Color.Transparent),
+                        listOf(Color.White.copy(alpha = refractAlpha), Color.Transparent),
                         center = Offset(cx, size.height * 0.12f),
                         radius = slotPx * 1.35f),
                     cornerRadius = r)
                 drawLine(
                     brush = Brush.horizontalGradient(listOf(
-                        Color.Transparent, Color.Black.copy(alpha = 0.14f), Color.Transparent)),
+                        Color.Transparent, Color.Black.copy(alpha = bottomShade), Color.Transparent)),
                     start = Offset(0f, size.height - 1f),
                     end = Offset(size.width, size.height - 1f),
                     strokeWidth = 1.5f.dp.toPx())
             }
             .pointerInput(slots) {
                 val slotPx = 248.dp.toPx() / slots
-                fun nearest() = pos.value.roundToInt().coerceIn(0, slots - 1)
+                fun settle() {
+                    val target = lastDragPos.roundToInt().coerceIn(0, slots - 1)
+                    dragging = false
+                    scope.launch { stretch.animateTo(1f, PageMotion.soft) }
+                    if (target != selected) {
+                        // selected 变化后由 LaunchedEffect 平滑吸附到目标槽
+                        onSelect(target)
+                    } else {
+                        scope.launch { pos.animateTo(target.toFloat(), PageMotion.soft) }
+                    }
+                }
                 detectHorizontalDragGestures(
-                    onDragStart = { dragging = true },
-                    onDragEnd = {
-                        val target = nearest()
-                        dragging = false
-                        scope.launch { stretch.animateTo(1f, PageMotion.soft) }
-                        if (target != selected) onSelect(target)
-                        else scope.launch { pos.animateTo(target.toFloat(), PageMotion.soft) }
-                    },
-                    onDragCancel = {
-                        dragging = false
-                        scope.launch {
-                            stretch.animateTo(1f, PageMotion.soft)
-                            pos.animateTo(selected.toFloat(), PageMotion.soft)
-                        }
-                    },
+                    onDragStart = { dragging = true; lastDragPos = pos.value },
+                    onDragEnd = { settle() },
+                    // 滑到最左槽时手指贴近屏幕边缘，部分 ROM 会派发 cancel 而非 end；
+                    // 旧实现在 cancel 里无条件弹回原页，导致「我的」滑过去也不跳转。
+                    onDragCancel = { settle() },
                     onHorizontalDrag = { _, dx ->
-                        val next = (pos.value + dx / slotPx)
+                        val next = (lastDragPos + dx / slotPx)
                             .coerceIn(0f, (slots - 1).toFloat())
+                        lastDragPos = next
                         scope.launch {
                             pos.snapTo(next)
                             // 表面张力：拖动越快玻璃片越被拉长一点，上限 7%
@@ -286,20 +301,20 @@ fun ShellDock(
                 .graphicsLayer { scaleX = stretch.value; scaleY = 1f }
                 .clip(MaterialTheme.shapes.full)
                 .background(Brush.verticalGradient(listOf(
-                    Color.White.copy(alpha = 0.30f),
+                    Color.White.copy(alpha = capsuleTop),
                     primary.copy(alpha = 0.24f),
                     primary.copy(alpha = 0.12f))))
                 .drawBehind {
                     val r = CornerRadius(size.height / 2f, size.height / 2f)
                     drawRoundRect(
                         brush = Brush.verticalGradient(listOf(
-                            Color.White.copy(alpha = 0.62f), Color.Transparent)),
+                            Color.White.copy(alpha = capsuleRim), Color.Transparent)),
                         cornerRadius = r, style = Stroke(width = 1.1f.dp.toPx()))
                     // 胶囊内部折射亮斑，随槽间进度轻微视差移动
                     val frac = pos.value - kotlin.math.floor(pos.value)
                     drawRoundRect(
                         brush = Brush.radialGradient(
-                            listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                            listOf(Color.White.copy(alpha = capsuleSpot), Color.Transparent),
                             center = Offset(size.width * (0.28f + 0.44f * frac), 0f),
                             radius = size.width * 0.9f),
                         cornerRadius = r)
