@@ -21,7 +21,8 @@ import java.io.IOException
 private val Context.ds: DataStore<Preferences> by preferencesDataStore(name = "octonya")
 
 /** 一个已添加的 GitHub 账号。token 仅存本机 DataStore，不上传。 */
-data class Account(val id: String = "", val login: String = "", val token: String = "")
+data class Account(val id: String = "", val login: String = "", val token: String = "",
+                   val avatarUrl: String = "")
 
 data class AppSettings(
     val token: String? = null,
@@ -93,9 +94,9 @@ class SettingsStore(private val context: Context) {
     suspend fun setToken(v: String?) = edit { if (v == null) remove(TOKEN) else set(TOKEN, v) }
 
     /** 添加账号并立即切换过去；同时写 TOKEN 以复用现有的「token 变化即刷新」链路。 */
-    suspend fun addAccount(token: String, login: String): Account {
+    suspend fun addAccount(token: String, login: String, avatarUrl: String = ""): Account {
         val acc = Account(id = "acc_" + System.currentTimeMillis() + "_" + token.take(6).hashCode(),
-            login = login.ifBlank { "未命名账号" }, token = token)
+            login = login.ifBlank { "未命名账号" }, token = token, avatarUrl = avatarUrl)
         edit {
             val list = decode(this[ACCOUNTS]).filterNot { it.token == token } + acc
             set(ACCOUNTS, gson.toJson(list))
@@ -103,6 +104,12 @@ class SettingsStore(private val context: Context) {
             set(TOKEN, token)
         }
         return acc
+    }
+    /** 老账号（单 token 迁移而来）或资料更新后回填头像，不改动令牌。 */
+    suspend fun updateAccountAvatar(id: String, avatarUrl: String) = edit {
+        if (avatarUrl.isBlank()) return@edit
+        val list = decode(this[ACCOUNTS]).map { if (it.id == id) it.copy(avatarUrl = avatarUrl) else it }
+        set(ACCOUNTS, gson.toJson(list))
     }
     suspend fun switchAccount(id: String) = edit {
         val acc = decode(this[ACCOUNTS]).firstOrNull { it.id == id } ?: return@edit

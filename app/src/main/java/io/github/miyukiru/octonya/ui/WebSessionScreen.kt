@@ -7,10 +7,13 @@ import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -52,7 +55,11 @@ fun WebSessionScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
         else { vm.closeWeb(); back() }
     }
 
-    Column(Modifier.fillMaxSize()) {
+    // 网页会话是全局覆盖层；底层页面的顶栏文字会透上来重叠（看他人主页时最明显），
+    // 必须整块不透明 + 避开状态栏。
+    Column(Modifier.fillMaxSize()
+        .background(androidx.compose.material3.MaterialTheme.colorScheme.background)
+        .statusBarsPadding()) {
         ShellTopBar(title = title, subtitle = url,
             leadingGlyph = M3EIconGlyph.ARROW_BACK,
             onLeading = { vm.closeWeb(); back() },
@@ -109,6 +116,6 @@ fun WebSessionScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
             + "不会生成 Personal Access Token；App 的接口访问仍使用令牌或设备码登录。",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-            modifier = Modifier.fillMaxWidth())
+            modifier = Modifier.fillMaxWidth().navigationBarsPadding())
     }
 }

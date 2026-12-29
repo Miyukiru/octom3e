@@ -48,7 +48,7 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
     val lines = remember(text, palette) {
         text.lines().mapIndexed { i, line ->
             IdeLine(gutter = (i + 1).toString(),
-                text = highlightCode(line, palette))
+                text = highlightCode(line, palette, lang))
         }
     }
 

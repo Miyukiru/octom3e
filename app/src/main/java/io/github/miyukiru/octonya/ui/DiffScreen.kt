@@ -8,6 +8,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.theme.LocalSyntaxPalette
@@ -16,6 +18,7 @@ import io.github.miyukiru.octonya.ui.shell.IdeEditor
 import io.github.miyukiru.octonya.ui.shell.IdeLine
 import io.github.miyukiru.octonya.ui.shell.ShellIconButton
 import io.github.miyukiru.octonya.util.DiffKind
+import io.github.miyukiru.octonya.util.highlightCode
 import io.github.miyukiru.octonya.util.parseDiffLines
 
 /** IDE 风格全屏 diff：+ / − 整行色块、行号槽显示变更符号、顶部文件切换。 */
@@ -40,7 +43,21 @@ fun DiffScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
                 DiffKind.ADD -> "+"; DiffKind.DELETE -> "−"
                 DiffKind.HUNK -> "@"; DiffKind.META -> "·"; DiffKind.CONTEXT -> " "
             }
-            IdeLine(gutter = marker, text = AnnotatedString(dl.text.ifEmpty { " " }),
+            // Markdown 表格行（| a | b |）：在 IDE 行内把竖线当作列边界染色，
+            // 单元格按代码语法高亮，表头/分隔行叠一层表格底色，兼顾 +/− 色块语义。
+            val body = dl.text.removePrefix("+").removePrefix("-")
+            val isTable = body.trimStart().startsWith("|")
+            val text: AnnotatedString = if (isTable) buildAnnotatedString {
+                val prefixLen = dl.text.length - body.length
+                if (prefixLen > 0) append(dl.text.substring(0, prefixLen))
+                // 竖线作为列边界用关键词色，单元格内部照常语法高亮；
+                // 等宽字体下各列自然对齐，像 IDE 里的结构化表格视图。
+                body.split("|").forEachIndexed { i, seg ->
+                    if (i > 0) withStyle(SpanStyle(color = palette.keyword)) { append("|") }
+                    if (seg.isNotEmpty()) append(highlightCode(seg, palette).subSequence(0, seg.length))
+                }
+            } else AnnotatedString(dl.text.ifEmpty { " " })
+            IdeLine(gutter = if (isTable) "▦" else marker, text = text,
                 background = bg, color = fg)
         }
     }

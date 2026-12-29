@@ -170,31 +170,67 @@ fun AnnotatedString.Builder.inlineSpan(s: String, fg: Color, accent: Color, code
     append(s.substring(i))
 }
 
-/** 语法高亮：4 套 SyntaxPalette 驱动，代码一律用等宽字体（JetBrains Mono）渲染。 */
-fun highlightCode(code: String, p: SyntaxPalette): AnnotatedString = buildAnnotatedString {
+/** 各语言族关键字：按扩展名选择，未收录时走通用关键字集。 */
+private val KEYWORDS: Map<String, Set<String>> = mapOf(
+    "kt|kts|kotlin" to "fun val var class object interface enum data sealed import package if else for while when return suspend override private public internal protected const typealias in is as throw try catch finally do break continue companion init inline reified where by lateinit vararg out actual expect annotation crossinline noinline tailrec operator infix constructor this super null true false".split(" ").toSet(),
+    "java|gradle" to "public private protected static final class interface enum extends implements import package if else for while do switch case default break continue return try catch finally throw new void int long double float boolean char byte short this super null true false abstract synchronized volatile native strictfp assert instanceof record sealed var".split(" ").toSet(),
+    "py|pyw|python" to "def class lambda import from as if elif else for while return yield pass break continue try except finally raise with global nonlocal del assert async await in is not and or None True False self print".split(" ").toSet(),
+    "js|jsx|ts|tsx|mjs|cjs|javascript|typescript|vue|svelte" to "const let var function class extends export import default from if else for while do switch case break continue return try catch finally throw new async await of in typeof instanceof delete void this super null undefined true false interface type enum implements public private protected static get set yield".split(" ").toSet(),
+    "go" to "func package import var const type struct interface map chan if else for range switch case default break continue return go defer select fallthrough nil true false".split(" ").toSet(),
+    "rs|rust" to "fn let mut pub use mod crate struct enum impl trait where if else for while loop match return break continue as in ref move dyn const static unsafe async await self Self true false".split(" ").toSet(),
+    "c|h|cpp|cc|cxx|hpp|cs|swift|m|mm" to "int long short char float double void bool auto const static struct enum class union typedef if else for while do switch case default break continue return goto sizeof NULL null true false nil self import public private internal let var func override extension protocol using namespace template typename inline virtual explicit operator".split(" ").toSet(),
+    "sh|bash|zsh|fish|shell" to "if then else elif fi for while do done case esac function in return exit export local source alias echo cd eval exec set unset".split(" ").toSet(),
+    "rb|ruby" to "def class module end if elsif else unless while until for in do return yield begin rescue ensure require require_relative attr_accessor nil true false self".split(" ").toSet(),
+    "php" to "function class interface trait public private protected static const if else foreach for while do switch case break continue return echo new use namespace extends implements null true false".split(" ").toSet(),
+    "sql" to "SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE ALTER DROP INDEX JOIN ON GROUP BY ORDER HAVING LIMIT AS AND OR NOT NULL IS IN LIKE DISTINCT UNION ALL PRIMARY KEY FOREIGN REFERENCES DEFAULT".split(" ").toSet(),
+    "json|yml|yaml|toml|xml|html|htm|css|scss" to "true false null None True False".split(" ").toSet(),
+    "md|markdown|txt" to emptySet()
+)
+private val GENERIC = KEYWORDS["kt|kts|kotlin"]!! + KEYWORDS["js|jsx|ts|tsx|mjs|cjs|javascript|typescript|vue|svelte"]!! +
+    KEYWORDS["py|pyw|python"]!! + KEYWORDS["go"]!! + KEYWORDS["rs|rust"]!!
+private val BUILTIN_TYPES = Regex("""\b(?:String|Int|Long|Double|Float|Boolean|Unit|Any|List|Map|Set|Array|Pair|Triple|Sequence|Iterable|Collection|MutableList|MutableMap|Result|JSONObject|JSONArray|Promise|Object|Number|Date|Error|Exception|Throwable|Context|Modifier|Color|Dp|AnnotatedString|State|Flow|Job|CoroutineScope)\b""")
+
+private fun keywordsFor(lang: String): Set<String> {
+    val l = lang.lowercase().removePrefix(".")
+    return KEYWORDS.entries.firstOrNull { (k, _) -> k.split("|").any { it == l } }?.value
+        ?: GENERIC
+}
+
+/** 语法高亮：5 套 SyntaxPalette 驱动，等宽字体渲染；按语言识别关键字/函数/注解/常量。 */
+fun highlightCode(code: String, p: SyntaxPalette, lang: String = ""): AnnotatedString = buildAnnotatedString {
+    val kw = keywordsFor(lang)
+    // 顺序即优先级：字符串与注释先吃掉，其次注解/数字/常量/类型/关键字/函数名
+    val re = Regex("""("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|@[A-Za-z_][A-Za-z0-9_]*|0[xXbBoO][0-9A-Fa-f_]+|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?[fFlLuUdD]?\b|\b[A-Z][A-Z0-9_]{2,}\b|\b[A-Z][A-Za-z0-9_]*\b|\b[A-Za-z_][A-Za-z0-9_]*\b(?=\s*\())""")
+    var blockComment = false
     withStyle(SpanStyle(color = p.fg, fontFamily = M3ECodeFamily)) {
         code.lines().forEach { line ->
             val trimmed = line.trimStart()
-            when {
-                trimmed.startsWith("//") || trimmed.startsWith("#") || trimmed.startsWith("/*") || trimmed.startsWith("*") ->
-                    withStyle(SpanStyle(color = p.comment)) { append(line) }
-                else -> {
-                    var i = 0
-                    val re = Regex("(\"(?:\\\\.|[^\"\\\\])*\"|'(?:\\\\.|[^'\\\\])*'|\\b(?:fun|val|var|class|object|interface|enum|data|sealed|import|package|if|else|for|while|when|return|suspend|override|private|public|internal|const|typealias|in|is|as|throw|try|catch|finally|do|break|continue|struct|def|let|function|export|from|extends|new|static|void|int|string|bool|true|false|null|nil|None|True|False|async|await)\\b|\\b\\d+(?:\\.\\d+)?\\b|\\b[A-Z][A-Za-z0-9_]*\\b)")
-                    re.findAll(line).forEach { m ->
-                        append(line.substring(i, m.range.first))
-                        val t = m.value
-                        val c = when {
-                            t.startsWith("\"") || t.startsWith("'") -> p.string
-                            t.first().isDigit() -> p.number
-                            t.first().isUpperCase() -> p.type
-                            else -> p.keyword
-                        }
-                        withStyle(SpanStyle(color = c)) { append(t) }
-                        i = m.range.last + 1
+            val wholeComment = trimmed.startsWith("//") || trimmed.startsWith("#") ||
+                trimmed.startsWith("/*") || trimmed.startsWith("*") ||
+                trimmed.startsWith("--") || trimmed.startsWith(";") ||
+                blockComment || trimmed.startsWith("<!--")
+            if (wholeComment) {
+                withStyle(SpanStyle(color = p.comment)) { append(line) }
+                blockComment = (trimmed.startsWith("/*") || blockComment) && !trimmed.contains("*/")
+            } else {
+                var i = 0
+                re.findAll(line).forEach { m ->
+                    append(line.substring(i, m.range.first))
+                    val t = m.value
+                    val c = when {
+                        t.startsWith("\"") || t.startsWith("'") || t.startsWith("`") -> p.string
+                        t.startsWith("@") -> p.keyword
+                        t.first().isDigit() -> p.number
+                        t.length >= 3 && t.all { it.isUpperCase() || it.isDigit() || it == '_' } &&
+                            t.any { it.isLetter() } -> p.number
+                        BUILTIN_TYPES.matches(t) || (t.firstOrNull()?.isUpperCase() == true) -> p.type
+                        kw.contains(t) -> p.keyword
+                        else -> p.type // 函数名/方法调用
                     }
-                    append(line.substring(i))
+                    withStyle(SpanStyle(color = c)) { append(t) }
+                    i = m.range.last + 1
                 }
+                append(line.substring(i))
             }
             append('\n')
         }

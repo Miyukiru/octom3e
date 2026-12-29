@@ -39,6 +39,7 @@ import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.shell.ShellButton
 import io.github.miyukiru.octonya.ui.shell.ShellGroup
 import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellIconAction
 import io.github.miyukiru.octonya.ui.shell.ShellIconButton
 import io.github.miyukiru.octonya.ui.shell.ShellListRow
 import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
@@ -54,7 +55,8 @@ private val REPO_TAB_GLYPHS = listOf(
 fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back: () -> Unit) {
     val repo = state.selectedRepo ?: return
     val ctx = LocalContext.current
-    var tab by remember { mutableStateOf(0) }
+    // tab 提升到 ViewModel：从代码/diff/文件预览返回时不会掉回「概览」
+    val tab = state.repoTab
     val starred = repo.fullName.lowercase() in state.starredIds
 
     fun shareRepo() {
@@ -121,7 +123,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                         val on = tab == i
                         val g = REPO_TAB_GLYPHS.getOrNull(i)
                         Surface(
-                            onClick = { tab = i },
+                            onClick = { vm.setRepoTab(i) },
                             modifier = Modifier.weight(1f).height(44.dp),
                             shape = MaterialTheme.shapes.small,
                             color = if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
@@ -150,7 +152,10 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                 item { ShellSectionLabel("README") }
                 item {
                     Column(Modifier.padding(horizontal = 20.dp)) {
-                        MarkdownView(state.readme ?: "暂无 README",
+                        if (state.readme == null) {
+                            Text("正在加载 README…", style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        } else MarkdownView(state.readme,
                             imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/")
                     }
                 }
@@ -158,8 +163,9 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
             1 -> {
                 item { ShellSectionLabel("代码", trailing = "/${state.treePath}") }
                 if (state.treePath.isNotEmpty()) item {
-                    ShellButton("上一级", { vm.openTreePath(state.treePath.substringBeforeLast('/', "")) },
-                        Modifier.padding(horizontal = 16.dp), glyph = M3EIconGlyph.ARROW_BACK)
+                    ShellIconAction(M3EIconGlyph.ARROW_BACK,
+                        onClick = { vm.openTreePath(state.treePath.substringBeforeLast('/', "")) },
+                        modifier = Modifier.padding(horizontal = 16.dp))
                 }
                 val prefix = if (state.treePath.isEmpty()) "" else "${state.treePath}/"
                 val children = state.tree.mapNotNull { item ->
@@ -216,7 +222,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                             Text(r.name.ifBlank { r.tagName },
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.primary)
-                            Text("${r.tagName} · ${r.publishedAt.take(10)}",
+                            Text("${r.tagName} · ${r.publishedAt.replace('T', ' ').take(16)}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                             // Release 说明同样走结构化 Markdown 渲染（含表格），不再用纯文本
@@ -224,10 +230,12 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                             // 一个分组框、逐行统一风格：不再拆成实心胶囊 + 两枚描边椭圆框
                             val ops = buildList {
                                 r.assets.forEach { a ->
-                                    add(Triple(a.name, "发布附件 · 镜像加速", a.browserDownloadUrl))
+                                    val mib = "%.2f MiB".format(a.size / 1048576.0)
+                                    val when_ = r.publishedAt.replace('T', ' ').take(16)
+                                    add(Triple(a.name, "$mib · $when_ · 镜像加速", a.browserDownloadUrl))
                                 }
-                                add(Triple("zip 源码", "${r.tagName} 源码归档", r.zipballUrl))
-                                add(Triple("tar 源码", "${r.tagName} 源码归档", r.tarballUrl))
+                                add(Triple("zip 源码", "${r.tagName} 源码归档 · ${r.publishedAt.take(10)}", r.zipballUrl))
+                                add(Triple("tar 源码", "${r.tagName} 源码归档 · ${r.publishedAt.take(10)}", r.tarballUrl))
                             }
                             if (ops.isNotEmpty()) Surface(
                                 shape = MaterialTheme.shapes.small,

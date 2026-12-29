@@ -34,7 +34,8 @@ data class UiState(
     val followList: List<User> = emptyList(), val followLoading: Boolean = false,
     val starredTimes: Map<String, String> = emptyMap(),
     val notificationDetail: NotificationDetail? = null,
-    val webUrl: String? = null, val webTitle: String = "GitHub 网页"
+    val webUrl: String? = null, val webTitle: String = "GitHub 网页",
+    val repoTab: Int = 0
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -75,14 +76,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(error = "令牌无效或网络不可用，账号未添加") }
             return
         }
-        store.addAccount(t, user.login.ifBlank { user.name.orEmpty() })
+        store.addAccount(t, user.login.ifBlank { user.name.orEmpty() }, user.avatarUrl)
     }
     fun login(token: String) = viewModelScope.launch { addAccount(token) }
     fun switchAccount(id: String) = viewModelScope.launch {
         if (id == _ui.value.settings.activeAccountId) return@launch
         // 先清掉上一个账号的用户/仓库/通知，避免切换瞬间闪出旧账号内容
         _ui.update { it.copy(user = null, repos = emptyList(), notifications = emptyList(),
-            starredRepos = emptyList(), starredIds = emptySet(), selectedRepo = null) }
+            starredRepos = emptyList(), starredIds = emptySet(), selectedRepo = null,
+            repoTab = 0, readme = null, tree = emptyList()) }
         store.switchAccount(id)
     }
     fun removeAccount(id: String) = viewModelScope.launch { store.removeAccount(id) }
@@ -146,6 +148,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 Triple(u, r, n)
             }.onSuccess { (u, r, n) ->
                 _ui.update { it.copy(loading = false, user = u, repos = r, notifications = n) }
+                // 回填当前账号头像（兼容旧单 token 迁移的账号）
+                _ui.value.settings.activeAccountId?.let { id ->
+                    viewModelScope.launch { store.updateAccountAvatar(id, u.avatarUrl) }
+                }
             }.onFailure(::err)
         }
     }
@@ -324,20 +330,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setRepoTab(i: Int) = _ui.update { it.copy(repoTab = i) }
+
     fun openRepo(repo: Repo) {
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }; val r = repo.name
-        _ui.update { it.copy(selectedRepo = repo, treePath = "") }
+        // 立即清掉上一个仓库的数据，避免切换瞬间闪出旧 README / 旧列表
+        _ui.update { it.copy(selectedRepo = repo, treePath = "", repoTab = 0,
+            readme = null, issues = emptyList(), pulls = emptyList(), commits = emptyList(),
+            releases = emptyList(), tree = emptyList(), fileContent = null, diffFiles = emptyList()) }
         if (repo.fullName.lowercase() !in _ui.value.starredIds) checkStarred(repo)
+        // 每个请求独立 launch、谁先回来谁先更新：README 不再被最慢的接口拖住
         viewModelScope.launch {
-            _ui.update { it.copy(loading = true) }
-            val readme = api.readme(o, r)
-            val issues = runCatching { api.issues(o, r) }.getOrDefault(emptyList())
-            val pulls = runCatching { api.pulls(o, r) }.getOrDefault(emptyList())
-            val commits = runCatching { api.commits(o, r) }.getOrDefault(emptyList())
-            val releases = runCatching { api.releases(o, r) }.getOrDefault(emptyList())
-            val tree = runCatching { api.tree(o, r, repo.defaultBranch).tree }.getOrDefault(emptyList())
-            _ui.update { it.copy(loading = false, readme = readme, issues = issues, pulls = pulls,
-                commits = commits, releases = releases, tree = tree) }
+            val v = api.readme(o, r)
+            if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(readme = v) }
+        }
+        viewModelScope.launch {
+            val v = runCatching { api.issues(o, r) }.getOrDefault(emptyList())
+            if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(issues = v) }
+        }
+        viewModelScope.launch {
+            val v = runCatching { api.pulls(o, r) }.getOrDefault(emptyList())
+            if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(pulls = v) }
+        }
+        viewModelScope.launch {
+            val v = runCatching { api.commits(o, r) }.getOrDefault(emptyList())
+            if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(commits = v) }
+        }
+        viewModelScope.launch {
+            val v = runCatching { api.releases(o, r) }.getOrDefault(emptyList())
+            if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(releases = v) }
+        }
+        viewModelScope.launch {
+            val v = runCatching { api.tree(o, r, repo.defaultBranch).tree }.getOrDefault(emptyList())
+            if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(tree = v) }
         }
     }
     fun closeRepo() = _ui.update { it.copy(selectedRepo = null) }

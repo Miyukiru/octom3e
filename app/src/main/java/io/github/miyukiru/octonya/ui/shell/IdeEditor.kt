@@ -20,9 +20,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -59,6 +66,27 @@ fun IdeEditor(
 ) {
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
+    // 文本缩放：双指捏合或顶部按钮，范围 70%~220%；状态栏实时显示比例
+    var fontScale by remember { mutableStateOf(1f) }
+    val baseSize = MaterialTheme.typography.labelMedium.fontSize
+    val lineHeight = (22.dp * fontScale).coerceAtLeast(18.dp)
+    val pinch = Modifier.pointerInput(Unit) {
+        androidx.compose.ui.input.pointer.awaitPointerEventScope {
+            var prev = 0f
+            while (true) {
+                val e = awaitPointerEvent(PointerEventPass.Initial)
+                val down = e.changes.filter { it.pressed }
+                if (down.size >= 2) {
+                    val a = down[0].position; val b = down[1].position
+                    val d = kotlin.math.hypot((a.x - b.x), (a.y - b.y))
+                    if (prev > 0f && d > 0f) fontScale = (fontScale * d / prev).coerceIn(0.7f, 2.2f)
+                    prev = d
+                    // 只在多指时消费，单指滚动交还给 verticalScroll / horizontalScroll
+                    e.changes.forEach { it.consume() }
+                } else prev = 0f
+            }
+        }
+    }
     Column(modifier.fillMaxSize().background(editorBg)) {
         // ── 标签栏 ──
         Row(Modifier.fillMaxWidth().height(44.dp)
@@ -84,6 +112,9 @@ fun IdeEditor(
                 }
             }
             Spacer(Modifier.weight(1f))
+            ShellIconButton(M3EIconGlyph.TUNE,
+                onClick = { fontScale = 1f },
+                tint = MaterialTheme.colorScheme.onSurface)
             actions()
         }
         // 副标题（路径 / 变更统计）
@@ -96,19 +127,19 @@ fun IdeEditor(
         }
         // ── 代码区 ──
         Column(Modifier.weight(1f).fillMaxWidth()
-            .verticalScroll(vScroll).horizontalScroll(hScroll)) {
+            .verticalScroll(vScroll).horizontalScroll(hScroll).then(pinch)) {
             lines.forEach { line ->
-                Row(Modifier.fillMaxWidth().height(22.dp).background(line.background),
+                Row(Modifier.fillMaxWidth().height(lineHeight).background(line.background),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text(line.gutter, fontFamily = CodeFont,
-                        style = MaterialTheme.typography.labelSmall,
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = baseSize * 0.85f),
                         color = gutterColor, textAlign = TextAlign.End,
                         maxLines = 1,
                         modifier = Modifier.width(52.dp).padding(end = 10.dp))
-                    Box(Modifier.width(1.dp).height(22.dp)
+                    Box(Modifier.width(1.dp).height(lineHeight)
                         .background(gutterColor.copy(alpha = 0.18f)))
                     Text(text = line.text, fontFamily = CodeFont,
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * fontScale),
                         color = if (line.color == Color.Transparent)
                             MaterialTheme.colorScheme.onSurface else line.color,
                         maxLines = 1, softWrap = false,
@@ -125,6 +156,7 @@ fun IdeEditor(
             StatusChip(language.ifBlank { "TEXT" })
             StatusChip("${lines.size} 行")
             StatusChip("UTF-8")
+            StatusChip("${(fontScale * 100).toInt()}%")
             Spacer(Modifier.weight(1f))
             Text(statusRight, style = MaterialTheme.typography.labelSmall,
                 fontFamily = CodeFont, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))

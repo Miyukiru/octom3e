@@ -237,8 +237,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                         onRemove = { vm.removeAccount(acc.id) })
                 }
                 ShellGroupDivider()
-                ShellListRow("添加账号", subtitle = "粘贴访问令牌或 OAuth 设备码登录所得 token",
-                    glyph = M3EIconGlyph.ADD, onClick = { showAddAccount = true })
+                AddAccountRow(onClick = { showAddAccount = true })
             }
         }
         item { ShellSectionLabel("账号与关于") }
@@ -315,7 +314,7 @@ private fun Chips(items: List<Pair<String, String>>, current: String,
     }
 }
 
-/** 账号行：左侧矢量头像、当前账号勾选、右侧矢量移除，统一在分组框内。 */
+/** 账号行：GitHub 已设置的头像（与主界面资料条一致）+ 当前账号标记 + 矢量移除。 */
 @Composable
 private fun AccountRow(acc: Account, current: Boolean,
                        onSwitch: () -> Unit, onRemove: () -> Unit) {
@@ -324,11 +323,16 @@ private fun AccountRow(acc: Account, current: Boolean,
         .clickable(onClick = onSwitch)
         .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center) {
-            M3EIcon(if (current) M3EIconGlyph.CHECK_CIRCLE else M3EIconGlyph.PERSON,
-                size = M3EIconSize.LABEL, tint = MaterialTheme.colorScheme.primary)
+        if (acc.avatarUrl.isNotBlank()) {
+            coil.compose.AsyncImage(model = acc.avatarUrl, contentDescription = null,
+                modifier = Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape))
+        } else {
+            Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                contentAlignment = Alignment.Center) {
+                M3EIcon(if (current) M3EIconGlyph.CHECK_CIRCLE else M3EIconGlyph.PERSON,
+                    size = M3EIconSize.LABEL, tint = MaterialTheme.colorScheme.primary)
+            }
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
@@ -340,5 +344,32 @@ private fun AccountRow(acc: Account, current: Boolean,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }
         ShellIconButton(M3EIconGlyph.DELETE, onClick = onRemove)
+    }
+}
+
+/** 添加账号行：与账号行同一套 16dp 左内边距、36dp 图标槽，彻底对齐不再偏右。 */
+@Composable
+private fun AddAccountRow(onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth()
+        .clip(MaterialTheme.shapes.small)
+        .clickable(onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+            contentAlignment = Alignment.Center) {
+            M3EIcon(M3EIconGlyph.ADD, size = M3EIconSize.LABEL,
+                tint = MaterialTheme.colorScheme.primary)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text("添加账号", style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.W600,
+                color = MaterialTheme.colorScheme.onSurface)
+            Text("粘贴访问令牌或 OAuth 设备码登录所得 token",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        }
+        ShellIconButton(M3EIconGlyph.ARROW_FORWARD, onClick = onClick)
     }
 }

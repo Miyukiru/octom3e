@@ -3,6 +3,8 @@
 package io.github.miyukiru.octonya.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,18 +21,26 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -61,6 +71,10 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
             style = MaterialTheme.typography.bodyMedium, color = fg)
     }
 
+    var viewer by remember { mutableStateOf<String?>(null) }
+
+    // 长按/拖选即可复制 README 正文文字
+    androidx.compose.foundation.text.selection.SelectionContainer {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         blocks.forEach { block ->
             when (block) {
@@ -83,7 +97,7 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
                                 color = accent, fontFamily = CodeFont)
                             Spacer(Modifier.height(6.dp))
                         }
-                        Text(text = highlightCode(block.text, palette), fontFamily = CodeFont,
+                        Text(text = highlightCode(block.text, palette, block.language), fontFamily = CodeFont,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.horizontalScroll(rememberScrollState()))
                     }
@@ -105,10 +119,43 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
                 is MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp)
                     .background(fg.copy(alpha = 0.15f)))
                 is MdBlock.Image -> RemoteImage(resolveImageUrl(block.url, imageBase), block.alt,
-                    badge = block.badge)
-                is MdBlock.BadgeRow -> BadgeRow(block, imageBase)
+                    badge = block.badge, onClick = { viewer = resolveImageUrl(block.url, imageBase) })
+                is MdBlock.BadgeRow -> BadgeRow(block, imageBase) { u -> viewer = u }
                 is MdBlock.Table -> MdTable(block)
             }
+        }
+    }
+    }
+    viewer?.let { FullImageViewer(it) { viewer = null } }
+}
+
+/** 点击图片后的全屏查看：双指缩放 + 拖动，矢量关闭按钮，不挤压原 README 布局。 */
+@Composable
+private fun FullImageViewer(url: String, onClose: () -> Unit) {
+    var scale by remember { mutableStateOf(1f) }
+    var ox by remember { mutableStateOf(0f) }
+    var oy by remember { mutableStateOf(0f) }
+    Dialog(onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.94f))
+            .pointerInput(Unit) {
+                detectTransformGestures { _, pan, zoom, _ ->
+                    scale = (scale * zoom).coerceIn(0.5f, 6f)
+                    ox += pan.x; oy += pan.y
+                }
+            }) {
+            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data(url)
+                .crossfade(true).build(),
+                imageLoader = LocalContext.current.imageLoader.newBuilder()
+                    .components { add(SvgDecoder.Factory()) }.build(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+                    .graphicsLayer { scaleX = scale; scaleY = scale; translationX = ox; translationY = oy })
+            io.github.miyukiru.octonya.ui.shell.ShellIconButton(
+                io.github.miyukiru.octonya.ui.components.M3EIconGlyph.CLOSE,
+                onClick = onClose,
+                modifier = Modifier.padding(16.dp).align(Alignment.TopStart))
         }
     }
 }
@@ -124,7 +171,7 @@ private fun resolveImageUrl(url: String, base: String): String {
 /** 徽章/远程图片：Coil + SVG 解码，img.shields.io 等 SVG 徽章可直接显示。 */
 @Composable
 private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
-                        badge: Boolean = false) {
+                        badge: Boolean = false, onClick: (() -> Unit)? = null) {
     // 徽章恢复成以前的 20dp 扁条：SVG 徽章的 intrinsic size 常被解码成 1:1，
     // 若按 FillWidth 铺满会放大成巨大方块压住正文；故固定高度 + 按比例宽度。
     val ctx = LocalContext.current
@@ -140,16 +187,18 @@ private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
         modifier = modifier.then(if (badge)
             Modifier.height(20.dp).wrapContentWidth()
         else Modifier.fillMaxWidth().wrapContentHeight()
-            .heightIn(max = 400.dp)))
+            .heightIn(max = 400.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier))
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BadgeRow(block: MdBlock.BadgeRow, imageBase: String) {
+private fun BadgeRow(block: MdBlock.BadgeRow, imageBase: String, onOpen: (String) -> Unit) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         block.items.forEach { (alt, url) ->
-            RemoteImage(resolveImageUrl(url, imageBase), alt, badge = true)
+            RemoteImage(resolveImageUrl(url, imageBase), alt, badge = true,
+                onClick = { onOpen(resolveImageUrl(url, imageBase)) })
         }
     }
 }
