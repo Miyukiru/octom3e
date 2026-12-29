@@ -80,7 +80,7 @@ fun NotificationDetailScreen(vm: MainViewModel, state: UiState, nav: (String) ->
                     glyph = M3EIconGlyph.OPEN_IN_NEW,
                     onClick = {
                         vm.openWeb(d.htmlUrl ?: "https://github.com/notifications", d.title)
-                        nav("web")
+                
                     })
             }
         }

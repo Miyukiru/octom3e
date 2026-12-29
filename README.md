@@ -121,3 +121,11 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - 代码/diff/语法预览主题联动：`M3ETheme` 的 Crossfade key 纳入 syntax/light/expressive/scale，浅色模式下由 `SyntaxPalette.forLight()` 派生浅色代码配色，代码与 diff 页随主题切换。
 - **通知内容应用内查看**：`GET /notifications` 的 subject.url 通用请求详情（Issue/PR/Commit/Release），新增通知详情页原生展示标题/状态/作者/正文 Markdown，并可在应用内打开网页。
 - **应用内网页登录**：新增 WebView 网页会话页，入口在「管理个人主页」与「设置 → GitHub 网页登录」，默认打开 `github.com/login?return_to=...settings/profile`（账号密码/通行密钥）。Cookie 保存在 App 私有目录，登录一次即可在应用内访问 GitHub 网页设置（改头像等），不再跳外部浏览器单独登录。注意：网页登录不产生 Personal Access Token，App 的 API 访问仍用令牌/设备码登录；网页登录若遇验证码等限制可点顶栏外链按钮用系统浏览器完成。
+
+### 图标体系、声明弹层、网页登录入口与分组排版
+
+- **图标根因修复**：原图标字体仅含 34 个字形，后续新增的 glyph（DESCRIPTION / SHARE / CHECK / IMAGE 等）codepoint 缺失，导致「开源声明」「概览」「导入图片」等处显示不出矢量图标。现改用 `material-icons-extended` 的 ImageVector 真矢量渲染，所有枚举都有轮廓，`M3EIcon` 不再依赖子集字体。
+- 关于声明：单条分组框内用 1px 分隔线分条，去掉三条椭圆框；「复制仓库链接」与「我知道了」合并到底部同一行；四个分页标签均有矢量图标。
+- **默认登录页加入网页登录**：新增「网页登录」方式，直接打开 `github.com/login?return_to=...settings/profile`（账号密码 / 通行密钥），网页会话改为全局覆盖层，未登录时也能使用，不再只在软件内部可见。
+- 仓库页 Tab：6 个独立圆框改为一条分组框内的等宽分段，概览补矢量图标。
+- 设置页：主题预览的主按钮去掉文字改为纯矢量图标按钮；背景图片的两个椭圆按钮改为一个分组框内两行列表操作，均带矢量图标。

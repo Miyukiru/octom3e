@@ -71,7 +71,7 @@ fun ProfileEditScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, 
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     ShellButton("应用内登录 GitHub 网页", {
                         vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录")
-                        nav("web")
+                
                     }, glyph = M3EIconGlyph.LOGIN)
                 }
             }

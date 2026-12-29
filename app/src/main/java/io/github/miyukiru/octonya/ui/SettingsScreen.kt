@@ -50,6 +50,7 @@ import io.github.miyukiru.octonya.ui.shell.SyntaxPreviewPanel
 import io.github.miyukiru.octonya.ui.shell.ThemePreviewPanel
 import io.github.miyukiru.octonya.ui.shell.ShellGroup
 import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellListRow
 import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.util.IconSwitcher
@@ -127,11 +128,15 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                     Text(s.backgroundImage?.let { "已导入自定义背景" } ?: "未导入，使用纯色背景",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ShellButton("导入图片", { picker.launch(arrayOf("image/*")) },
-                            glyph = M3EIconGlyph.IMAGE)
-                        ShellButton("清除", { vm.setBackgroundImage(null) }, filled = false,
-                            glyph = M3EIconGlyph.DELETE)
+                    // 一个分组框内两行操作：不再两个独立椭圆按钮，且都带矢量图标
+                    ShellGroup {
+                        ShellListRow("导入图片", subtitle = "从系统文件选择器挑选背景图",
+                            glyph = M3EIconGlyph.IMAGE,
+                            onClick = { picker.launch(arrayOf("image/*")) })
+                        ShellGroupDivider()
+                        ShellListRow("清除背景", subtitle = "恢复当前主题的纯色背景",
+                            glyph = M3EIconGlyph.DELETE,
+                            onClick = { vm.setBackgroundImage(null) })
                     }
                 }
             }
@@ -210,7 +215,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     ShellButton("GitHub 网页登录 / 网页会话", {
-                        vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录"); nav("web")
+                        vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录")
                     }, Modifier.fillMaxWidth(), glyph = M3EIconGlyph.LOGIN)
                     ShellButton("关于软件 / 开源声明", vm::showAbout, Modifier.fillMaxWidth(),
                         glyph = M3EIconGlyph.INFO)

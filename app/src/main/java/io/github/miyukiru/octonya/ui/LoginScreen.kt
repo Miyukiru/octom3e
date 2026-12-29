@@ -60,6 +60,7 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             M3EChip("令牌登录", mode == 0, { mode = 0 }, glyph = M3EIconGlyph.LOGIN)
             M3EChip("设备码登录", mode == 1, { mode = 1 }, glyph = M3EIconGlyph.CODE)
+            M3EChip("网页登录", mode == 2, { mode = 2 }, glyph = M3EIconGlyph.LANGUAGE)
         }
         Spacer(Modifier.height(16.dp))
         if (mode == 0) {
@@ -72,7 +73,7 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                         size = M3EIconSize.LABEL) } })
             Spacer(Modifier.height(12.dp))
             ShellButton(onClick = { vm.login(token) }, label = "登录", modifier = Modifier.fillMaxWidth(), glyph = M3EIconGlyph.LOGIN)
-        } else {
+        } else if (mode == 1) {
             M3EField(value = clientId, onValueChange = { clientId = it },
                 placeholder = "OAuth App Client ID", modifier = Modifier.fillMaxWidth(),
                 leadingGlyph = M3EIconGlyph.CODE)
@@ -104,6 +105,22 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                 Spacer(Modifier.height(8.dp))
                 ShellButton(onClick = vm::cancelDevice, label = "取消", glyph = M3EIconGlyph.CLOSE)
             }
+        } else {
+            Text("用 GitHub 账号密码或通行密钥在应用内登录网页端，"
+                + "可用于修改头像、查看网页版设置等 GitHub 不开放 API 的操作。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+                modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(14.dp))
+            ShellButton(onClick = {
+                vm.openWeb(GITHUB_WEB_LOGIN, "GitHub 网页登录")
+            }, label = "应用内登录 GitHub 网页", modifier = Modifier.fillMaxWidth(),
+                glyph = M3EIconGlyph.LOGIN)
+            Spacer(Modifier.height(10.dp))
+            Text("网页登录不会生成 Personal Access Token；浏览仓库、通知等功能仍需令牌或设备码登录。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth())
         }
         Spacer(Modifier.height(16.dp))
         Text("令牌仅保存在本机；设备码登录需要在 GitHub 创建 OAuth App 并启用 Device Flow。",

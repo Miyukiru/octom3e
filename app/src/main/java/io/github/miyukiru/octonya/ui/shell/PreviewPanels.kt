@@ -86,7 +86,8 @@ fun ThemePreviewPanel(modifier: Modifier = Modifier) {
                 // 按钮与强调色
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    ShellButton("主按钮", {}, glyph = M3EIconGlyph.CHECK)
+                    // 纯矢量图标按钮，不显示文字，避免预览里出现别扭的小字
+                    ShellIconAction(M3EIconGlyph.CHECK, {}, filled = true)
                     Box(Modifier.size(32.dp).clip(CircleShape)
                         .background(cs.tertiary.copy(alpha = 0.85f)))
                     Box(Modifier.size(32.dp).clip(CircleShape)

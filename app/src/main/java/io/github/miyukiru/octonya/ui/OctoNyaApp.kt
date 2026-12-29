@@ -55,7 +55,6 @@ fun OctoNyaApp(vm: MainViewModel) {
 
     fun nav(to: String) { if (route != to) { stack.add(route); route = to } }
     fun back() {
-        if (route == "web") vm.closeWeb()
         route = stack.removeLastOrNull() ?: "home"
     }
 
@@ -91,7 +90,7 @@ fun OctoNyaApp(vm: MainViewModel) {
             LoginScreen(vm = vm, state = state)
         } else {
             val mainTab = TABS.any { it.route == route }
-            val fullScreen = route == "file" || route == "diff" || route == "web"
+            val fullScreen = route == "file" || route == "diff"
 
             Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize().padding(bottom = if (mainTab && !fullScreen) 76.dp else 0.dp)) {
@@ -108,7 +107,6 @@ fun OctoNyaApp(vm: MainViewModel) {
                             "file" -> FilePreviewScreen(vm, state, ::back)
                             "diff" -> DiffScreen(vm, state, ::back)
                             "notification" -> NotificationDetailScreen(vm, state, ::nav, ::back)
-                            "web" -> WebSessionScreen(vm, state, ::back)
                             "profile" -> ProfileEditScreen(vm, state, ::nav, ::back)
                         }
                     }
@@ -136,6 +134,8 @@ fun OctoNyaApp(vm: MainViewModel) {
             CrashReportDialog(report) { DebugLog.clearCrash(); crash = null }
         }
         if (state.showAbout) AboutDialog(onDismiss = vm::dismissAbout)
+        // 网页会话是全局覆盖层：登录页（无 token）也能用，不依赖主路由栈
+        if (state.webUrl != null) WebSessionScreen(vm, state, back = { vm.closeWeb() })
         if (showExit) AppSheet(title = "退出 OctoNya？", onDismiss = { showExit = false },
             bottomBar = {
                 ShellButton("继续使用", { showExit = false }, filled = false, glyph = M3EIconGlyph.CHECK)

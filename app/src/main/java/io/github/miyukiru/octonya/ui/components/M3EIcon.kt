@@ -2,50 +2,98 @@ package io.github.miyukiru.octonya.ui.components
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import io.github.miyukiru.octonya.theme.LocalM3EIconFont
-
-enum class M3EIconGlyph(val codepoint: Int) {
-    HOME(0xe9b2), SEARCH(0xef7a), SETTINGS(0xe8b8), PERSON(0xf0d3), STAR(0xf09a),
-    FOLDER(0xe2c7), CODE(0xe86f), CALL_MERGE(0xe0b3), ARCHIVE(0xe149), PUBLIC(0xe80b),
-    NOTIFICATIONS(0xe7f5), PALETTE(0xe40a), LOGIN(0xea77), LOGOUT(0xe9ba), REFRESH(0xe5d5),
-    OPEN_IN_NEW(0xe89e), ARROW_BACK(0xe5c4), DARK_MODE(0xe51c), LIGHT_MODE(0xe518),
-    CHECK_CIRCLE(0xf0be), MORE_VERT(0xe5d4), FAVORITE(0xe87e), PLAY_ARROW(0xe037),
-    ACCOUNT_CIRCLE(0xf20b), INFO(0xe88e), CLOSE(0xe5cd), MENU(0xe5d2), BOOKMARKS(0xe98b),
-    HISTORY(0xe8b3), LANGUAGE(0xea07), VISIBILITY(0xe8f4), VISIBILITY_OFF(0xe8f5),
-    CONTENT_COPY(0xe14d), DOWNLOAD(0xf090),
-    SHARE(0xe80d), UPLOAD(0xf09b), DELETE(0xe872), ATTACH_FILE(0xe226),
-    CHECK(0xe5ca), ARROW_FORWARD(0xe5c8), EDIT(0xe3c9), DESCRIPTION(0xe873),
-    IMAGE(0xe3f4), TUNE(0xe429), GRID_VIEW(0xe9b0), TERMINAL(0xeb8e),
-    EXIT_TO_APP(0xe879), BOOKMARK(0xe866), DONE(0xe876), ADD(0xe145)
-}
-enum class M3EIconSize(val dp: Dp) { INLINE(16.dp), LABEL(20.dp), NAV(24.dp), HERO(32.dp) }
 
 /**
- * Material Symbols 图标：Rounded / Outlined 两套静态实例字体（已按 wght=500, FILL=0, opsz=24 实例化）。
- * 不再走 Android 可变字体 FontVariation 路径，避免部分 ROM 的 Typeface.Builder 解析失败导致启动崩溃；
- * active 态仍用 spring 动画过渡（alpha + tint 由调用方给），不使用 tween。
+ * 真正的矢量图标（ImageVector），不再用子集字体渲染字符。
+ * 此前字体只含 34 个字形，新增图标的 codepoint 缺失，导致「开源声明 / 概览 / 导入图片」
+ * 等位置显示不出图标。改用 material-icons-extended 后所有枚举都有轮廓，且可随主题 tint。
  */
+enum class M3EIconGlyph { 
+    HOME, SEARCH, SETTINGS, PERSON, STAR, FOLDER, CODE, CALL_MERGE, ARCHIVE, PUBLIC,
+    NOTIFICATIONS, PALETTE, LOGIN, LOGOUT, REFRESH, OPEN_IN_NEW, ARROW_BACK, DARK_MODE,
+    LIGHT_MODE, CHECK_CIRCLE, MORE_VERT, FAVORITE, PLAY_ARROW, ACCOUNT_CIRCLE, INFO,
+    CLOSE, MENU, BOOKMARKS, HISTORY, LANGUAGE, VISIBILITY, VISIBILITY_OFF, CONTENT_COPY,
+    DOWNLOAD, SHARE, UPLOAD, DELETE, ATTACH_FILE, CHECK, ARROW_FORWARD, EDIT, DESCRIPTION,
+    IMAGE, TUNE, GRID_VIEW, TERMINAL, EXIT_TO_APP, BOOKMARK, DONE, ADD
+}
+
+private fun M3EIconGlyph.vector(): ImageVector = when (this) {
+    M3EIconGlyph.HOME -> Icons.Rounded.Home
+    M3EIconGlyph.SEARCH -> Icons.Rounded.Search
+    M3EIconGlyph.SETTINGS -> Icons.Rounded.Settings
+    M3EIconGlyph.PERSON -> Icons.Rounded.Person
+    M3EIconGlyph.STAR -> Icons.Rounded.Star
+    M3EIconGlyph.FOLDER -> Icons.Rounded.Folder
+    M3EIconGlyph.CODE -> Icons.Rounded.Code
+    M3EIconGlyph.CALL_MERGE -> Icons.Rounded.CallMerge
+    M3EIconGlyph.ARCHIVE -> Icons.Rounded.Archive
+    M3EIconGlyph.PUBLIC -> Icons.Rounded.Public
+    M3EIconGlyph.NOTIFICATIONS -> Icons.Rounded.Notifications
+    M3EIconGlyph.PALETTE -> Icons.Rounded.Palette
+    M3EIconGlyph.LOGIN -> Icons.Rounded.Login
+    M3EIconGlyph.LOGOUT -> Icons.Rounded.Logout
+    M3EIconGlyph.REFRESH -> Icons.Rounded.Refresh
+    M3EIconGlyph.OPEN_IN_NEW -> Icons.Rounded.OpenInNew
+    M3EIconGlyph.ARROW_BACK -> Icons.Rounded.ArrowBack
+    M3EIconGlyph.DARK_MODE -> Icons.Rounded.DarkMode
+    M3EIconGlyph.LIGHT_MODE -> Icons.Rounded.LightMode
+    M3EIconGlyph.CHECK_CIRCLE -> Icons.Rounded.CheckCircle
+    M3EIconGlyph.MORE_VERT -> Icons.Rounded.MoreVert
+    M3EIconGlyph.FAVORITE -> Icons.Rounded.Favorite
+    M3EIconGlyph.PLAY_ARROW -> Icons.Rounded.PlayArrow
+    M3EIconGlyph.ACCOUNT_CIRCLE -> Icons.Rounded.AccountCircle
+    M3EIconGlyph.INFO -> Icons.Rounded.Info
+    M3EIconGlyph.CLOSE -> Icons.Rounded.Close
+    M3EIconGlyph.MENU -> Icons.Rounded.Menu
+    M3EIconGlyph.BOOKMARKS -> Icons.Rounded.Bookmarks
+    M3EIconGlyph.HISTORY -> Icons.Rounded.History
+    M3EIconGlyph.LANGUAGE -> Icons.Rounded.Language
+    M3EIconGlyph.VISIBILITY -> Icons.Rounded.Visibility
+    M3EIconGlyph.VISIBILITY_OFF -> Icons.Rounded.VisibilityOff
+    M3EIconGlyph.CONTENT_COPY -> Icons.Rounded.ContentCopy
+    M3EIconGlyph.DOWNLOAD -> Icons.Rounded.ArrowDownward
+    M3EIconGlyph.SHARE -> Icons.Rounded.Share
+    M3EIconGlyph.UPLOAD -> Icons.Rounded.ArrowUpward
+    M3EIconGlyph.DELETE -> Icons.Rounded.Delete
+    M3EIconGlyph.ATTACH_FILE -> Icons.Rounded.AttachFile
+    M3EIconGlyph.CHECK -> Icons.Rounded.Check
+    M3EIconGlyph.ARROW_FORWARD -> Icons.Rounded.ArrowForward
+    M3EIconGlyph.EDIT -> Icons.Rounded.Edit
+    M3EIconGlyph.DESCRIPTION -> Icons.Rounded.Description
+    M3EIconGlyph.IMAGE -> Icons.Rounded.Image
+    M3EIconGlyph.TUNE -> Icons.Rounded.Tune
+    M3EIconGlyph.GRID_VIEW -> Icons.Rounded.GridView
+    M3EIconGlyph.TERMINAL -> Icons.Rounded.Code
+    M3EIconGlyph.EXIT_TO_APP -> Icons.Rounded.ExitToApp
+    M3EIconGlyph.BOOKMARK -> Icons.Rounded.Bookmark
+    M3EIconGlyph.DONE -> Icons.Rounded.Done
+    M3EIconGlyph.ADD -> Icons.Rounded.Add
+}
+
+enum class M3EIconSize(val dp: Dp) { INLINE(16.dp), LABEL(20.dp), NAV(24.dp), HERO(32.dp) }
+
 @Composable
-fun M3EIcon(glyph: M3EIconGlyph, modifier: Modifier = Modifier,
-            size: M3EIconSize = M3EIconSize.NAV, active: Boolean = false,
-            tint: Color = MaterialTheme.colorScheme.onSurface) {
+fun M3EIcon(
+    glyph: M3EIconGlyph,
+    modifier: Modifier = Modifier,
+    size: M3EIconSize = M3EIconSize.NAV,
+    active: Boolean = false,
+    tint: Color = MaterialTheme.colorScheme.onSurface
+) {
     val a by animateFloatAsState(if (active) 1f else 0.82f,
         spring(stiffness = 300f), label = "m3e-icon-active")
-    val family = FontFamily(Font(resId = LocalM3EIconFont.current))
-    Text(text = Char(glyph.codepoint).toString(), modifier = modifier.alpha(a), color = tint,
-        fontFamily = family, fontSize = with(LocalDensity.current) { size.dp.toSp() },
-        textAlign = TextAlign.Center, maxLines = 1)
+    Icon(imageVector = glyph.vector(), contentDescription = null,
+        modifier = modifier.size(size.dp).alpha(a), tint = tint)
 }
