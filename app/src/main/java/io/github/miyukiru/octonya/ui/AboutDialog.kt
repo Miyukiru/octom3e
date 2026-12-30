@@ -21,9 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.BuildConfig
 import io.github.miyukiru.octonya.ui.components.M3EIcon
-import io.github.miyukiru.octonya.BuildConfig
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
-import io.github.miyukiru.octonya.BuildConfig
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.ShellButton
