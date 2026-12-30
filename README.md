@@ -280,3 +280,12 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **默认字样本**换成完整的字形覆盖文本：大小写字母、数字与数学符号、中英日韩 CJK、标点、字形辨识串与编程字形，含 `<divider/>`、`<title size="lg" weight="normal">`、`**粗体**`、`` `代码行` `` 轻量标记。
 - **标记解析**：`<divider/>` 渲染细分隔线，`<title>` 按 size/weight 调整字号字重，粗体行与代码行分别加字重与铺底色块，其余行用当前加载的 Typeface 渲染。
 - **自定义文本**：字体预览顶栏矢量编辑按钮展开输入框，输入即实时预览并落盘到本机 SharedPreferences；提供「恢复默认」与「完成」，自定义文本同样支持上述标记。
+
+### 方案 B+C：CommonMark 主引擎 + MDR 可切换，图片/字体管线优化（版本 1.261230.17 保持不变）
+
+- **默认主题改为跟随系统**：`themeId` 缺省从 `catppuccin` 改为 `default`（DefaultDark/DefaultLight 深浅两套），`themeMode` 缺省恒为 `system`，不再由旧版 `light_mode` 推断成固定深色；`M3ETheme` 默认参数同步改为 `ThemePreset.DEFAULT`。用户显式选过 Catppuccin 的仍保留。
+- **B 主引擎**：接入 `commonmark-java 0.24.0` + GFM tables/strikethrough/autolink/task-list 扩展，把标准 AST 收敛成工程已有的 `MdBlock` 列表，仍由 Compose 原生 `MarkdownView` 渲染；表格列宽、代码块矢量复制、目录跳转、图片查看器与主题令牌全部复用。`<details>` 先切块递归解析，HTML 块走白名单（折叠块 / 图片 / `<divider/>` / 纯文本），解析异常回退原自研解析。
+- **C 可切换引擎**：`com.mikepenz:multiplatform-markdown-renderer-m3:0.15.0`（与 Kotlin 1.9.24 / Compose 1.6.x 对齐），设置页「富文本渲染」分组框内三档 Chips：CommonMark（默认）/ MDR 引擎 / 原渲染，可随时回退；颜色与排版映射到当前 M3E 主题。
+- **图片管线**：全应用唯一 `AppImageLoader`（统一 SVG / 动图解码器与内存缓存）与唯一 `AppNetwork` OkHttp 实例；图片地址归一化后只对 GitHub 域名套镜像，shields.io 等第三方徽章直连；请求统一降采样、去掉逐图 crossfade、加最小高度占位。
+- **字体缓存**：`FontCache` 按 URL 命中磁盘文件 + Typeface LRU，`createFromFile` 移到 IO 线程，不再每次进预览重下大号 CJK 字体。
+- **混合分层**：代码预览、语法高亮、diff 视图、字体预览页结构与玻璃悬浮底栏均不参与引擎切换，永远原生。

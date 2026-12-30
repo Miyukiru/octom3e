@@ -29,8 +29,8 @@ val LocalSyntaxPalette = compositionLocalOf<SyntaxPalette> { error("No syntax pa
  */
 @Composable
 fun M3ETheme(
-    preset: ThemePreset = ThemePreset.CATPPUCCIN,
-    custom: M3EColorTokens = CatppuccinMocha,
+    preset: ThemePreset = ThemePreset.DEFAULT,
+    custom: M3EColorTokens = DefaultDark,
     syntax: SyntaxPreset = SyntaxPreset.ONE_DARK_PRO,
     expressive: Boolean = false,
     scale: Float = 1f,

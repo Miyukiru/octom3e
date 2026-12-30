@@ -30,7 +30,7 @@ sealed class MdBlock {
 }
 
 /** 徽章 URL 特征：shields.io / badgen / GitHub Actions badge / codecov 等静态徽章。 */
-private fun isBadgeUrl(u: String): Boolean {
+fun isBadgeUrl(u: String): Boolean {
     val l = u.lowercase()
     if (l.endsWith(".svg") || l.contains("shields.io") || l.contains("badgen") ||
         l.contains("badge") || l.contains("travis") || l.contains("codeclimate") ||
@@ -41,7 +41,7 @@ private fun isBadgeUrl(u: String): Boolean {
 }
 
 /** 从一行里抽出所有 <img> / <source srcset> 的 (alt, src)，用于徽章行与正文图片。 */
-private fun htmlImages(line: String): List<Pair<String, String>> {
+fun htmlImages(line: String): List<Pair<String, String>> {
     val tags = Regex("""<img\b[^>]*>|<source\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(line).toList()
     return tags.mapNotNull { tag ->
         val t = tag.value
@@ -84,10 +84,10 @@ private val HTML_DROP = Regex(
     """figure|figcaption|picture|source|section|article|header|footer|nav|main|aside|""" +
     """font|ruby|rt|rp|wbr|iframe|video|audio|track|hr|button|label|form|input|""" +
     """select|option|textarea|svg|path|g|defs|use|style|script|noscript|meta|link|""" +
-    """bdi|bdo|time|data|output|progress|meter|dialog|template|slot)\b[^>]*/?>""",
+    """bdi|bdo|time|data|output|progress|meter|dialog|template|slot|divider|title)\b[^>]*/?>""",
     RegexOption.IGNORE_CASE)
 
-private fun stripHtml(s: String): String {
+fun stripHtml(s: String): String {
     val withBreaks = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE).replace(s, " ")
     return decodeEntities(HTML_DROP.replace(withBreaks, "")).trim()
 }

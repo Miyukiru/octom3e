@@ -9,7 +9,6 @@ import android.os.Environment
 import android.provider.MediaStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.net.URLEncoder
@@ -61,10 +60,10 @@ fun isNativeFontPath(path: String): Boolean =
 /** 下载图片字节；README 图片与 assets 预览共用。 */
 suspend fun fetchBytes(url: String): ByteArray? = withContext(Dispatchers.IO) {
     runCatching {
-        val client = OkHttpClient()
+        // 共用全应用唯一 OkHttp 实例：连接池、DNS 缓存与线程池不再每次重建
         val req = Request.Builder().url(url)
             .header("User-Agent", "OctoNya/1.0").build()
-        client.newCall(req).execute().use { resp ->
+        AppNetwork.client.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) null else resp.body?.bytes()
         }
     }.getOrNull()

@@ -46,7 +46,9 @@ data class AppSettings(
     val diffInlineStyle: String = "bg", val diffHunkColor: String = "semantic",
     // @@ 行底色（可关）、正文自动换行、Fork 标准术语
     val diffHunkShade: Boolean = false, val diffWrap: Boolean = true,
-    val forkTerm: String = "fuke"
+    val forkTerm: String = "fuke",
+    // 富文本渲染引擎：commonmark（默认）/ mdr / legacy（原自研解析，可随时回退）
+    val markdownEngine: String = "commonmark"
 )
 
 /** Fork 标准术语：默认「复刻」，可选「派生」或纯英文 Fork。 */
@@ -96,6 +98,7 @@ class SettingsStore(private val context: Context) {
         private val DIFF_HUNK_SHADE = booleanPreferencesKey("diff_hunk_shade")
         private val DIFF_WRAP = booleanPreferencesKey("diff_wrap")
         private val FORK_TERM = stringPreferencesKey("fork_term")
+        private val MARKDOWN_ENGINE = stringPreferencesKey("markdown_engine")
         private val gson = Gson()
         private val accountListType = object : TypeToken<List<Account>>() {}.type
 
@@ -114,7 +117,7 @@ class SettingsStore(private val context: Context) {
                 } ?: emptyList()
             }
             AppSettings(
-            token = p[TOKEN], themeId = p[THEME] ?: "catppuccin",
+            token = p[TOKEN], themeId = p[THEME] ?: "default",
             customPrimary = p[CP] ?: "#cba6f7", customBackground = p[CB] ?: "#1e1e2e",
             customSurface = p[CS] ?: "#181825", customAccent = p[CA] ?: "#94e2d5",
             backgroundImage = p[BG], scale = p[SCALE] ?: 1f,
@@ -122,13 +125,14 @@ class SettingsStore(private val context: Context) {
             iconPreset = p[ICON] ?: 5, mirrorId = p[MIRROR] ?: "direct",
             mirrorCustom = p[MIRROR_CUSTOM] ?: "", deviceClientId = p[CLIENT_ID] ?: "",
             aboutShown = p[ABOUT_SHOWN] ?: false, lightMode = p[LIGHT_MODE] ?: false,
-            themeMode = p[THEME_MODE] ?: if (p.asMap().isEmpty()) "system"
-                else if (p[LIGHT_MODE] == true) "light" else "dark",
+            // 默认始终跟随系统深浅，不再由旧版 light_mode 推断成固定深色
+            themeMode = p[THEME_MODE] ?: "system",
             accounts = accounts, activeAccountId = p[ACTIVE_ACCOUNT] ?: accounts.firstOrNull()?.id,
             diffThemeId = p[DIFF_THEME] ?: "default", diffHunkStyle = p[DIFF_HUNK_STYLE] ?: "pill",
             diffInlineStyle = p[DIFF_INLINE_STYLE] ?: "bg", diffHunkColor = p[DIFF_HUNK_COLOR] ?: "semantic",
             diffHunkShade = p[DIFF_HUNK_SHADE] ?: false, diffWrap = p[DIFF_WRAP] ?: true,
-            forkTerm = p[FORK_TERM] ?: "fuke") }
+            forkTerm = p[FORK_TERM] ?: "fuke",
+            markdownEngine = p[MARKDOWN_ENGINE] ?: "commonmark") }
 
     private suspend fun edit(block: MutablePreferences.() -> Unit) { context.ds.edit { it.block() } }
 
@@ -189,6 +193,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setAboutShown(v: Boolean) = edit { set(ABOUT_SHOWN, v) }
     suspend fun setLightMode(v: Boolean) = edit { set(LIGHT_MODE, v) }
     suspend fun setThemeMode(v: String) = edit { set(THEME_MODE, v) }
+    suspend fun setMarkdownEngine(v: String) = edit { set(MARKDOWN_ENGINE, v) }
 }
 
 object TokenCache { @Volatile var token: String? = null }

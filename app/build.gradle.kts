@@ -61,5 +61,14 @@ dependencies {
     implementation("io.coil-kt:coil-svg:2.6.0") // README 徽章多为 SVG
     implementation("io.coil-kt:coil-gif:2.6.0") // README 动图（GIF / 动画 WebP）
 
+    // 方案 B：CommonMark AST 解析，渲染仍走 Compose 原生（0.24.0 支持 Android API 19+）
+    implementation("org.commonmark:commonmark:0.24.0")
+    implementation("org.commonmark:commonmark-ext-gfm-tables:0.24.0")
+    implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.24.0")
+    implementation("org.commonmark:commonmark-ext-autolink:0.24.0")
+    implementation("org.commonmark:commonmark-ext-task-list-items:0.24.0")
+    // 方案 C：可切换的第二套 Compose 引擎（0.15.0 与 Kotlin 1.9 / Compose 1.6 对齐）
+    implementation("com.mikepenz:multiplatform-markdown-renderer-m3:0.15.0")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

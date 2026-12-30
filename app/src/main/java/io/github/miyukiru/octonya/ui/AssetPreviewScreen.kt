@@ -50,7 +50,8 @@ import io.github.miyukiru.octonya.ui.shell.ShellButton
 import io.github.miyukiru.octonya.ui.shell.ShellIconButton
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.util.downloadWithMirror
-import io.github.miyukiru.octonya.util.fetchBytes
+import io.github.miyukiru.octonya.util.FontCache
+import io.github.miyukiru.octonya.util.AppImageLoader
 import io.github.miyukiru.octonya.util.saveImageToGallery
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -71,13 +72,8 @@ fun AssetPreviewScreen(state: UiState, back: () -> Unit) {
 @Composable
 private fun ImageAssetPreview(url: String, name: String, state: UiState, back: () -> Unit) {
     val ctx = LocalContext.current
-    val loader = remember(ctx) {
-        ctx.imageLoader.newBuilder().components {
-            add(SvgDecoder.Factory())
-            if (android.os.Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory())
-            else add(coil.decode.GifDecoder.Factory())
-        }.build()
-    }
+    // 共用全应用唯一 ImageLoader：SVG 徽章与动图解码器、内存缓存都已注册
+    val loader = remember(ctx) { AppImageLoader.get(ctx) }
     var scale by remember { mutableStateOf(1f) }
     var ox by remember { mutableStateOf(0f) }
     var oy by remember { mutableStateOf(0f) }
@@ -99,7 +95,8 @@ private fun ImageAssetPreview(url: String, name: String, state: UiState, back: (
         }) {
         AsyncImage(
             model = remember(url, ctx) {
-                ImageRequest.Builder(ctx).data(url).crossfade(true).build() },
+                ImageRequest.Builder(ctx).data(url).crossfade(false)
+                    .size(1920, 1920).build() },
             imageLoader = loader, contentDescription = name,
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize().padding(top = 56.dp, bottom = 32.dp)
@@ -209,14 +206,9 @@ private fun FontAssetPreview(url: String, name: String, state: UiState, back: ()
     var failed by remember(url) { mutableStateOf(false) }
     LaunchedEffect(url) {
         if (!native) return@LaunchedEffect
-        val bytes = fetchBytes(url)
-        if (bytes == null) { failed = true; return@LaunchedEffect }
-        runCatching {
-            val f = File(ctx.cacheDir, "font_preview_${name.hashCode()}.tmp")
-            f.writeBytes(bytes)
-            typeface = Typeface.createFromFile(f)
-            if (typeface == null) failed = true
-        }.onFailure { failed = true }
+        // 磁盘 + LRU 命中复用，Typeface 解析在 IO 线程，不再每次重下 26MB 字体
+        typeface = FontCache.load(ctx, url, name)
+        failed = typeface == null
     }
     Column(Modifier.fillMaxSize()) {
         ShellTopBar(name, subtitle = state.filePath,

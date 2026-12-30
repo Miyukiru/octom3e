@@ -63,6 +63,7 @@ import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.CapsuleScaleSlider
 import io.github.miyukiru.octonya.ui.shell.SheetActionRow
+import io.github.miyukiru.octonya.ui.render.MarkdownEngine
 import io.github.miyukiru.octonya.ui.shell.ShellButton
 import io.github.miyukiru.octonya.ui.shell.ShellIconAction
 import io.github.miyukiru.octonya.ui.shell.SyntaxPreviewPanel
@@ -104,6 +105,20 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         item { ShellTopBar("设置", subtitle = "主题 · 外观 · 代码 · 下载") }
 
+        item { ShellSectionLabel("富文本渲染") }
+        item {
+            ShellGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("渲染引擎", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(MarkdownEngine.entries.map { it.id to it.label },
+                        s.markdownEngine, vm::setMarkdownEngine, M3EIconGlyph.CODE)
+                    Text("默认 CommonMark 解析 + 原生渲染；MDR 为第二套引擎，原渲染可随时回退。代码 / 差异 / 字体预览始终原生。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                }
+            }
+        }
         item { ShellSectionLabel("外观") }
         item {
             ShellGroup {

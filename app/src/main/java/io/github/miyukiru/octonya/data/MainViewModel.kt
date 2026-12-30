@@ -156,6 +156,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDiffHunkShade(v: Boolean) = viewModelScope.launch { store.setDiffHunkShade(v) }
     fun setDiffWrap(v: Boolean) = viewModelScope.launch { store.setDiffWrap(v) }
     fun setForkTerm(v: String) = viewModelScope.launch { store.setForkTerm(v) }
+    fun setMarkdownEngine(v: String) = viewModelScope.launch { store.setMarkdownEngine(v) }
     fun setMirrorCustom(v: String) = viewModelScope.launch { store.setMirrorCustom(v) }
     fun dismissAbout() = viewModelScope.launch {
         store.setAboutShown(true); _ui.update { it.copy(showAbout = false) }

@@ -25,6 +25,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +50,10 @@ import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.render.ImageMirror
+import io.github.miyukiru.octonya.ui.render.LocalImageMirror
+import io.github.miyukiru.octonya.ui.render.LocalMarkdownEngine
+import io.github.miyukiru.octonya.ui.render.MarkdownEngine
 import io.github.miyukiru.octonya.ui.shell.SheetActionRow
 import io.github.miyukiru.octonya.ui.shell.ShellDock
 import io.github.miyukiru.octonya.ui.shell.PageMotion
@@ -114,6 +119,10 @@ fun OctoNyaApp(vm: MainViewModel) {
             inlineStyle = DiffInlineStyle.of(s.diffInlineStyle),
             hunkColor = DiffHunkColor.of(s.diffHunkColor),
             hunkShade = s.diffHunkShade)) {
+        // 渲染引擎与图片镜像由主题层下发，调用 MarkdownView 的页面无需改签名
+        CompositionLocalProvider(
+            LocalMarkdownEngine provides MarkdownEngine.of(s.markdownEngine),
+            LocalImageMirror provides ImageMirror(s.mirrorId, s.mirrorCustom)) {
         // ── 内容层（必须先绘制）──
         // 登录 -> 主界面也是一次转场：淡入 + 轻微上移 + 缩放，不再硬切
         AnimatedContent(targetState = s.token == null, label = "auth-root",
@@ -214,6 +223,7 @@ fun OctoNyaApp(vm: MainViewModel) {
             Text("选择「确认退出」关闭应用；点击空白处、按返回键或选「继续使用」即可留在应用内。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+        }
         }
     }
 }
