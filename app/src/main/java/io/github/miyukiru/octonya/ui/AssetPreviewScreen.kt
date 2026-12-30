@@ -1,5 +1,6 @@
 package io.github.miyukiru.octonya.ui
 
+import android.content.Context
 import android.graphics.Typeface
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +36,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -43,6 +46,7 @@ import coil.imageLoader
 import coil.request.ImageRequest
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.ui.shell.ShellButton
 import io.github.miyukiru.octonya.ui.shell.ShellIconButton
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.util.downloadWithMirror
@@ -117,10 +121,90 @@ private fun ImageAssetPreview(url: String, name: String, state: UiState, back: (
     }
 }
 
+/** 默认字体预览字样本：字母、数字、符号、标点、CJK、字形辨识与编程字形。 */
+private const val DEFAULT_FONT_SAMPLE = """ABCDEFGHIJKLMNOPQRSTUVWXYZ
+abcdefghijklmnopqrstuvwxyz
+The quick brown fox jumps over the lazy dog.
+Sphinx of black quartz, judge my vow.
+Numbers & Symbols
+0123456789
+1234567890 · 2026/12/30 · 12:34:56
++ − × ÷ = ≠ ≈ ≡ ≤ ≥ ± ∞ √ ∑ ∏ ∫ ∂ ∆ ∇
+Punctuation
+，。！？；：、「」『』（）【】《》〈〉〔〕〖〗——……·
+. , ! ? ; : ' " ` ~ @ # ${'$'} % ^ & * ( ) _ + - = [ ] { } / \ < >
+<divider color="subtle"/>
+CJK Language Support
+简体中文：中华人民共和国 · 字体设计与视觉传达
+繁體中文：龍飛鳳舞，萬象更新。
+日本語：あいうえお カキクケコ 日本語フォント
+한국어：가나다라마바사 한글 글꼴 미리보기
+<divider color="subtle"/>
+Glyph Recognition
+<title size="lg" weight="normal">Il1 · O0 · S5 · B8 · rn · m · vv · G6 · Z2</title>
+<divider color="subtle"/>
+**Programming Typography**
+`\uE000DIL10\uE001 [] () \uE000DIL11\uE001`"""
+
+/**
+ * 字样本轻量标记：
+ * <divider/> 分隔线、<title size="lg" weight="normal"> 标题、**粗体**、`等宽行`，
+ * 其余按普通行用当前字体渲染；自定义文本同样走这套解析。
+ */
+@Composable
+private fun FontSampleText(text: String, ff: FontFamily) {
+    val fg = MaterialTheme.colorScheme.onSurface
+    val accent = MaterialTheme.colorScheme.primary
+    val hairline = fg.copy(alpha = 0.12f)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        text.lines().forEach { raw ->
+            val line = raw.trimEnd()
+            when {
+                line.trimStart().startsWith("<divider") ->
+                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp)
+                        .background(hairline))
+                line.trimStart().startsWith("<title") -> {
+                    val content = Regex("""<title[^>]*>(.*?)</title>""")
+                        .find(line)?.groupValues[1]
+                        ?: line.replace(Regex("</?title[^>]*>"), "")
+                    val lg = line.contains("size=\"lg\"")
+                    val normal = line.contains("weight=\"normal\"")
+                    Text(content, fontFamily = ff,
+                        fontSize = if (lg) 24.sp else 18.sp,
+                        fontWeight = if (normal) FontWeight.Normal else FontWeight.W600,
+                        color = accent, lineHeight = 32.sp)
+                }
+                line.startsWith("**") && line.endsWith("**") && line.length > 4 ->
+                    Text(line.removeSurrounding("**"), fontFamily = ff,
+                        fontSize = 17.sp, fontWeight = FontWeight.W700,
+                        color = fg, lineHeight = 26.sp)
+                line.startsWith("`") && line.endsWith("`") && line.length > 2 ->
+                    Surface(shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainer) {
+                        Text(line.removeSurrounding("`"), fontFamily = ff,
+                            fontSize = 15.sp, color = fg.copy(alpha = 0.85f),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
+                    }
+                else -> Text(line.ifEmpty { " " }, fontFamily = ff,
+                    fontSize = 15.sp, color = fg, lineHeight = 24.sp)
+            }
+        }
+    }
+}
+
 @Composable
 private fun FontAssetPreview(url: String, name: String, state: UiState, back: () -> Unit) {
     val ctx = LocalContext.current
     val native = io.github.miyukiru.octonya.util.isNativeFontPath(name)
+    val prefs = remember {
+        ctx.getSharedPreferences("font_preview", Context.MODE_PRIVATE) }
+    var sample by remember {
+        mutableStateOf(prefs.getString("custom_text", null) ?: DEFAULT_FONT_SAMPLE) }
+    var editing by remember { mutableStateOf(false) }
+    fun updateSample(t: String) {
+        sample = t
+        prefs.edit().putString("custom_text", t).apply()
+    }
     var typeface by remember(url) { mutableStateOf<Typeface?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
     LaunchedEffect(url) {
@@ -138,6 +222,10 @@ private fun FontAssetPreview(url: String, name: String, state: UiState, back: ()
         ShellTopBar(name, subtitle = state.filePath,
             leadingGlyph = M3EIconGlyph.ARROW_BACK, onLeading = back,
             actions = {
+                ShellIconButton(if (editing) M3EIconGlyph.CHECK else M3EIconGlyph.EDIT) {
+                    editing = !editing
+                }
+                Spacer(Modifier.size(6.dp))
                 ShellIconButton(M3EIconGlyph.DOWNLOAD) {
                     downloadWithMirror(ctx, state.settings, url)
                 }
@@ -145,13 +233,43 @@ private fun FontAssetPreview(url: String, name: String, state: UiState, back: ()
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (editing) {
+                Surface(shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(14.dp)) {
+                        Text("自定义预览文本", style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.height(6.dp))
+                        Text("输入即实时预览并保存在本机；支持 <divider/>、<title size=\"lg\">、**粗体** 与 `代码行` 标记。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                        Spacer(Modifier.height(10.dp))
+                        OutlinedTextField(value = sample, onValueChange = { updateSample(it) },
+                            minLines = 6, maxLines = 14,
+                            shape = MaterialTheme.shapes.small,
+                            modifier = Modifier.fillMaxWidth())
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ShellButton("恢复默认", { updateSample(DEFAULT_FONT_SAMPLE) },
+                                Modifier.weight(1f), glyph = M3EIconGlyph.HISTORY)
+                            ShellButton("完成", { editing = false },
+                                Modifier.weight(1f), glyph = M3EIconGlyph.CHECK)
+                        }
+                    }
+                }
+            }
             Surface(shape = MaterialTheme.shapes.small,
                 color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
                 modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp)) {
                     Text("字体预览", style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
+                    Text(if (sample == DEFAULT_FONT_SAMPLE) "默认字样本" else "自定义文本",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f))
+                    Spacer(Modifier.height(10.dp))
                     when {
                         !native -> Text(
                             "$name 是 Web 字体（WOFF/WOFF2），Android 原生 Typeface 无法直接渲染；可点右上角下载后用系统字体工具查看。",
@@ -163,18 +281,7 @@ private fun FontAssetPreview(url: String, name: String, state: UiState, back: ()
                         typeface == null -> Text("正在加载字体…",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        else -> {
-                            val ff = FontFamily(typeface!!)
-                            listOf(28.sp to "糯楷 TingLuWenKai · 字样例",
-                                22.sp to "The quick brown fox jumps over the lazy dog",
-                                20.sp to "0123456789 · ABCDEF abcdef · 中文标点，。！？",
-                                18.sp to "手写楷体覆盖简体与繁體中文、日文假名与韩文音节").forEach { (size, text) ->
-                                Text(text, fontFamily = ff, fontSize = size,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    lineHeight = size * 1.6f)
-                                Spacer(Modifier.height(10.dp))
-                            }
-                        }
+                        else -> FontSampleText(sample, FontFamily(typeface!!))
                     }
                 }
             }
