@@ -4,6 +4,7 @@ Daemon will be stopped at the end of the build
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:mergeDebugNativeDebugMetadata NO-SOURCE
 > Task :app:checkKotlinGradlePluginConfigurationErrors
+> Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResValues
 > Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
@@ -15,11 +16,11 @@ Daemon will be stopped at the end of the build
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
+> Task :app:processDebugManifestForPackage
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
-> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugAssets
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
@@ -37,13 +38,13 @@ Unable to strip the following libraries, packaging them as they are: libdatastor
 > Task :app:writeDebugAppMetadata
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeExtDexDebug
+> Task :app:compileDebugKotlin
+e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/AboutDialog.kt:22:35 Conflicting import, imported name 'BuildConfig' is ambiguous
+e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/AboutDialog.kt:24:35 Conflicting import, imported name 'BuildConfig' is ambiguous
+e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/AboutDialog.kt:26:35 Conflicting import, imported name 'BuildConfig' is ambiguous
 
 > Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/MarkdownView.kt:128:54 Unresolved reference: viewer
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/MarkdownView.kt:129:74 Unresolved reference: viewer
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/MarkdownView.kt:141:28 Composable calls are not allowed inside the calculation parameter of inline fun <T> remember(key1: Any?, crossinline calculation: () -> TypeVariable(T)): TypeVariable(T)
-e: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/MarkdownView.kt:196:51 Composable calls are not allowed inside the calculation parameter of inline fun <T> remember(key1: Any?, crossinline calculation: () -> TypeVariable(T)): TypeVariable(T)
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798620798305.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798621761549.json
 
 FAILURE: Build failed with an exception.
 
@@ -252,6 +253,6 @@ Caused by: org.jetbrains.kotlin.gradle.tasks.CompilationErrorException: Compilat
 	... 2 more
 
 
-BUILD FAILED in 36s
-30 actionable tasks: 30 executed
-RUN_ID=52715616294 SHA=15415276857dc47531b0e49f074f83064111a4e7 CONCLUSION=failure
+BUILD FAILED in 44s
+31 actionable tasks: 31 executed
+RUN_ID=52718101800 SHA=c79695c8170afa894f65788c7537293c84154b8f CONCLUSION=failure
