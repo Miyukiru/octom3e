@@ -215,3 +215,10 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **行级 + 单元格级 CSV Diff**：对应 HTML 的「CSV 单元格级 Diff」页签，按首列 key 对齐新旧行，输出表头 / removed / added / modified / context 五类行；修改过的单元格用 `old → new`（删除线 + 新增绿）展示并叠 `synDec` 16% 底色，图例与状态栏齐全。
 - **页签切换**：`DiffViewTabs`（代码 Diff / CSV 单元格级 Diff）只在检测到 CSV/表格内容时出现；CSV 面板走全屏视图，标签栏、图例、单元格表格、状态栏配色都由当前 DiffPalette 驱动，13 主题深浅与三个样式开关同步生效。
 - 修掉上次编译失败：DiffScreen 缺 `Text` / `dp` / `padding` / `ExperimentalLayoutApi` 导入与 FlowRow 包名。
+
+### 文件树图标、README 语言切换与代码块复制
+
+- **文件树按扩展名区分矢量图标**：字体（ttf/otf/woff…）、Markdown（md/mdx/rst…）、纯文本与配置（txt/log/yml/json/csv…）、代码、图片、PDF、音视频、压缩包/二进制、diff 各有对应 Material Symbols 矢量图标，全部复用 material-icons-extended，无文字图标。
+- **README 语言切换**：扫描仓库根目录文件（contents API）挑出 `README.zh-CN.md` / `README_en.md` / `README-ja.md` 等多语言文档，只有在仓库里确实存在多份时才显示入口；chip 组带 LANGUAGE 矢量图标，标签自动映射成「简体中文 / English / 日本語…」，切换时按路径读取并 base64 解码，相对图片仍按默认分支补全。
+- **代码块复制按钮**：每个代码块右上角新增 CONTENT_COPY 矢量图标按钮，点击把整块原文写入剪贴板，短时切换成 CHECK 对勾；原来的长按拖选复制能力保留。
+- 修掉上次云端构建失败：DiffTables.kt 缺 `widthIn` 导入。

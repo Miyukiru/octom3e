@@ -27,7 +27,9 @@ enum class M3EIconGlyph {
     LIGHT_MODE, CHECK_CIRCLE, MORE_VERT, FAVORITE, PLAY_ARROW, ACCOUNT_CIRCLE, INFO,
     CLOSE, MENU, BOOKMARKS, HISTORY, LANGUAGE, VISIBILITY, VISIBILITY_OFF, CONTENT_COPY,
     DOWNLOAD, SHARE, UPLOAD, DELETE, ATTACH_FILE, CHECK, ARROW_FORWARD, EDIT, DESCRIPTION,
-    IMAGE, TUNE, GRID_VIEW, TERMINAL, EXIT_TO_APP, BOOKMARK, DONE, ADD, LOCK
+    IMAGE, TUNE, GRID_VIEW, TERMINAL, EXIT_TO_APP, BOOKMARK, DONE, ADD, LOCK,
+    // 文件树按扩展名区分的矢量图标
+    FONT_FILE, TEXT_FILE, MARKDOWN_FILE, PDF_FILE, AUDIO_FILE, VIDEO_FILE, DATA_FILE
 }
 
 private fun M3EIconGlyph.vector(): ImageVector = when (this) {
@@ -82,6 +84,13 @@ private fun M3EIconGlyph.vector(): ImageVector = when (this) {
     M3EIconGlyph.DONE -> Icons.Rounded.Done
     M3EIconGlyph.ADD -> Icons.Rounded.Add
     M3EIconGlyph.LOCK -> Icons.Rounded.Lock
+    M3EIconGlyph.FONT_FILE -> Icons.Rounded.FontDownload
+    M3EIconGlyph.TEXT_FILE -> Icons.Rounded.Article
+    M3EIconGlyph.MARKDOWN_FILE -> Icons.Rounded.Notes
+    M3EIconGlyph.PDF_FILE -> Icons.Rounded.PictureAsPdf
+    M3EIconGlyph.AUDIO_FILE -> Icons.Rounded.AudioFile
+    M3EIconGlyph.VIDEO_FILE -> Icons.Rounded.VideoFile
+    M3EIconGlyph.DATA_FILE -> Icons.Rounded.DataObject
 }
 
 enum class M3EIconSize(val dp: Dp) { INLINE(16.dp), LABEL(20.dp), NAV(24.dp), HERO(32.dp) }

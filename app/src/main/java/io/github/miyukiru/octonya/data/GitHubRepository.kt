@@ -59,6 +59,15 @@ class GitHubRepository {
     suspend fun commitFiles(o: String, r: String, sha: String) = api.commitDetail(o, r, sha).files
     suspend fun tree(o: String, r: String, branch: String) = api.tree(o, r, branch)
 
+    /** 仓库里实际存在的多语言 README 路径（默认那份排第一），用于语言切换。 */
+    suspend fun readmeVariants(o: String, r: String, ref: String): List<String> = runCatching {
+        val default = api.readme(o, r).path
+        val root = api.contents(o, r, "", ref)
+        (listOf(default) + root.filter {
+            it.type == "file" && io.github.miyukiru.octonya.util.isReadmeVariant(it.name)
+        }.map { it.path }).filter { it.isNotBlank() }.distinct()
+    }.getOrDefault(emptyList())
+
     suspend fun readme(o: String, r: String): String? = runCatching {
         val raw = api.readme(o, r)
         if (raw.encoding == "base64") decode(raw.content) else raw.content

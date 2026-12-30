@@ -88,20 +88,7 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
                     Text(block.text, style = style, color = accent)
                 }
                 is MdBlock.Paragraph -> inline(block.text)
-                is MdBlock.Code -> Surface(
-                    shape = MaterialTheme.shapes.small, color = palette.bg,
-                    modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        if (block.language.isNotBlank()) {
-                            Text(block.language, style = MaterialTheme.typography.labelMedium,
-                                color = accent, fontFamily = CodeFont)
-                            Spacer(Modifier.height(6.dp))
-                        }
-                        Text(text = highlightCode(block.text, palette, block.language), fontFamily = CodeFont,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.horizontalScroll(rememberScrollState()))
-                    }
-                }
+                is MdBlock.Code -> CodeBlock(block.text, block.language, palette, accent)
                 is MdBlock.ListItem -> Row(verticalAlignment = Alignment.Top) {
                     Text(if (block.ordered) "${block.index}." else "•",
                         style = MaterialTheme.typography.bodyMedium, color = accent,
@@ -274,6 +261,44 @@ private fun MdTable(block: MdBlock.Table) {
                     }
                 }
             }
+        }
+    }
+}
+
+
+/** 代码块：等宽高亮 + 右上角矢量复制按钮（点后短时切成对勾）。 */
+@Composable
+private fun CodeBlock(text: String, language: String,
+                      palette: io.github.miyukiru.octonya.theme.SyntaxPalette,
+                      accent: androidx.compose.ui.graphics.Color) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember(text) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(copied) {
+        if (copied) { kotlinx.coroutines.delay(1600); copied = false }
+    }
+    Surface(shape = MaterialTheme.shapes.small, color = palette.bg,
+        modifier = Modifier.fillMaxWidth()) {
+        Box {
+            Column(Modifier.padding(12.dp).padding(end = 36.dp)) {
+                if (language.isNotBlank()) {
+                    Text(language, style = MaterialTheme.typography.labelMedium,
+                        color = accent, fontFamily = CodeFont)
+                    Spacer(Modifier.height(6.dp))
+                }
+                Text(text = highlightCode(text, palette, language), fontFamily = CodeFont,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()))
+            }
+            io.github.miyukiru.octonya.ui.shell.ShellIconButton(
+                glyph = if (copied) io.github.miyukiru.octonya.ui.components.M3EIconGlyph.CHECK
+                    else io.github.miyukiru.octonya.ui.components.M3EIconGlyph.CONTENT_COPY,
+                onClick = {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
+                    copied = true
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                tint = if (copied) palette.added else accent,
+                container = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.8f))
         }
     }
 }

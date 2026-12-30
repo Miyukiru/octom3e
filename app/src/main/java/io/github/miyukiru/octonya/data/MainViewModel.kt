@@ -22,7 +22,8 @@ data class UiState(
     val selectedRepo: Repo? = null,
     val issues: List<Issue> = emptyList(), val pulls: List<PullRequest> = emptyList(),
     val commits: List<Commit> = emptyList(), val releases: List<Release> = emptyList(),
-    val readme: String? = null, val tree: List<TreeItem> = emptyList(),
+    val readme: String? = null, val readmeVariants: List<String> = emptyList(),
+    val readmePath: String = "", val tree: List<TreeItem> = emptyList(),
     val treePath: String = "",
     val fileContent: String? = null, val filePath: String = "", val fileDownloadUrl: String? = null,
     val diffFiles: List<DiffFile> = emptyList(), val diffTitle: String = "",
@@ -84,7 +85,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 先清掉上一个账号的用户/仓库/通知，避免切换瞬间闪出旧账号内容
         _ui.update { it.copy(user = null, repos = emptyList(), notifications = emptyList(),
             starredRepos = emptyList(), starredIds = emptySet(), selectedRepo = null,
-            repoTab = 0, readme = null, tree = emptyList()) }
+            repoTab = 0, readme = null, readmeVariants = emptyList(), readmePath = "",
+            tree = emptyList()) }
         store.switchAccount(id)
     }
     fun removeAccount(id: String) = viewModelScope.launch { store.removeAccount(id) }
@@ -342,12 +344,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // 立即清掉上一个仓库的数据，避免切换瞬间闪出旧 README / 旧列表
         _ui.update { it.copy(selectedRepo = repo, treePath = "", repoTab = 0,
             readme = null, issues = emptyList(), pulls = emptyList(), commits = emptyList(),
-            releases = emptyList(), tree = emptyList(), fileContent = null, diffFiles = emptyList()) }
+            releases = emptyList(), tree = emptyList(), fileContent = null, diffFiles = emptyList(),
+            readmeVariants = emptyList(), readmePath = "") }
         if (repo.fullName.lowercase() !in _ui.value.starredIds) checkStarred(repo)
         // 每个请求独立 launch、谁先回来谁先更新：README 不再被最慢的接口拖住
         viewModelScope.launch {
             val v = api.readme(o, r)
             if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(readme = v) }
+        }
+        viewModelScope.launch {
+            val v = api.readmeVariants(o, r, repo.defaultBranch)
+            if (_ui.value.selectedRepo?.fullName == repo.fullName)
+                _ui.update { it.copy(readmeVariants = v, readmePath = v.firstOrNull().orEmpty()) }
         }
         viewModelScope.launch {
             val v = runCatching { api.issues(o, r) }.getOrDefault(emptyList())
@@ -372,6 +380,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun closeRepo() = _ui.update { it.copy(selectedRepo = null) }
 
+    /** 切换 README 语言文档：仅在仓库里确实存在多份 README 时入口才出现。 */
+    fun switchReadme(path: String) = viewModelScope.launch {
+        val repo = _ui.value.selectedRepo ?: return@launch
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }; val r = repo.name
+        _ui.update { it.copy(readmePath = path, readme = null) }
+        val text = if (path == _ui.value.readmeVariants.firstOrNull()) api.readme(o, r)
+            else api.file(o, r, path, repo.defaultBranch)
+        if (_ui.value.readmePath == path)
+            _ui.update { it.copy(readme = text ?: "（无法读取该语言文档）") }
+    }
     fun openTreePath(path: String) = _ui.update { it.copy(treePath = path) }
 
     /** 代码预览：文件路径 → base64 内容 → 语法高亮 + 等宽字体渲染，同时给出下载地址。 */

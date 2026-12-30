@@ -4,6 +4,8 @@ import android.content.Intent
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
+import io.github.miyukiru.octonya.ui.components.M3EChip
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
@@ -45,6 +48,7 @@ import io.github.miyukiru.octonya.ui.shell.ShellListRow
 import io.github.miyukiru.octonya.ui.shell.ShellSectionLabel
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.util.downloadWithMirror
+import io.github.miyukiru.octonya.util.readmeLanguageLabel
 
 private val REPO_TABS = listOf("概览", "代码", "提交", "PR", "Releases", "Issues")
 private val REPO_TAB_GLYPHS = listOf(
@@ -149,9 +153,15 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
 
         when (tab) {
             0 -> {
-                item { ShellSectionLabel("README") }
+                item { ShellSectionLabel("README",
+                    trailing = if (state.readmeVariants.size > 1) "${state.readmeVariants.size} 种语言" else null) }
                 item {
                     Column(Modifier.padding(horizontal = 20.dp)) {
+                        if (state.readmeVariants.size > 1) {
+                            ReadmeLanguageRow(state.readmeVariants,
+                                state.readmePath.ifBlank { state.readmeVariants.first() },
+                                vm::switchReadme)
+                        }
                         if (state.readme == null) {
                             Text("正在加载 README…", style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
@@ -184,7 +194,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                     ShellGroup {
                         ShellListRow(title = path.removePrefix(prefix),
                             subtitle = if (isDir) "目录" else "$size B",
-                            glyph = if (isDir) M3EIconGlyph.FOLDER else M3EIconGlyph.CODE,
+                            glyph = glyphForPath(path, isDir),
                             onClick = {
                                 if (isDir) vm.openTreePath(path)
                                 else { vm.openFile(path); nav("file") }
@@ -282,5 +292,22 @@ private fun Meta(glyph: M3EIconGlyph, text: String) {
         Spacer(Modifier.size(4.dp))
         Text(text, style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
+    }
+}
+
+
+/** README 语言切换：仅在仓库根目录确实存在多份 README 时显示，矢量图标 chip 组。 */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReadmeLanguageRow(variants: List<String>, current: String,
+                              onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.padding(bottom = 12.dp)) {
+        variants.forEach { path ->
+            M3EChip(readmeLanguageLabel(path), path == current,
+                { if (path != current) onSelect(path) },
+                glyph = M3EIconGlyph.LANGUAGE)
+        }
     }
 }
