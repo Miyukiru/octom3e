@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import io.github.miyukiru.octonya.data.ForkTerm
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.ui.components.M3EChip
@@ -112,7 +113,8 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                         downloadWithMirror(ctx, state.settings,
                             "https://github.com/${repo.fullName}/archive/refs/heads/${repo.defaultBranch}.zip")
                     }, Modifier.weight(1f), glyph = M3EIconGlyph.DOWNLOAD)
-                    ShellButton("派生", { vm.loadForksOf(repo); nav("forks") },
+                    ShellButton(ForkTerm.of(state.settings.forkTerm).action,
+                        { vm.loadForksOf(repo); nav("forks") },
                         Modifier.weight(1f), filled = false, glyph = M3EIconGlyph.CALL_MERGE)
                     ShellButton("分享", ::shareRepo, Modifier.weight(1f), filled = false, glyph = M3EIconGlyph.SHARE)
                     ShellButton(if (starred) "已收藏" else "Star", { vm.toggleStar(repo) },
@@ -270,15 +272,31 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                 }
             }
             5 -> {
+                val parent = state.issuesFromParent
+                if (parent != null) item {
+                    // GitHub 默认关闭 fork 仓库的 Issues / Discussions，都归原仓库
+                    ShellGroup {
+                        ShellListRow("来自原仓库的 Issues",
+                            subtitle = "${ForkTerm.of(state.settings.forkTerm).fromParent(parent)} · GitHub 不开放复刻仓库的 Issues 与讨论",
+                            glyph = M3EIconGlyph.INFO)
+                        ShellGroupDivider()
+                        ShellListRow("讨论 Discussions",
+                            subtitle = "在应用内打开 $parent/discussions，登录后即可参与",
+                            glyph = M3EIconGlyph.LANGUAGE,
+                            onClick = { vm.openWeb("https://github.com/$parent/discussions", "讨论 Discussions") })
+                        ShellGroupDivider()
+                        ShellListRow("打开原仓库", subtitle = parent,
+                            glyph = M3EIconGlyph.CALL_MERGE,
+                            onClick = { vm.openParentRepo(parent); vm.setRepoTab(0) })
+                    }
+                }
                 item { ShellSectionLabel("Issues", trailing = "${state.issues.size}") }
                 items(state.issues, key = { it.number }) { issue ->
                     ShellGroup {
                         ShellListRow(title = issue.title,
                             subtitle = "#${issue.number} · ${issue.user?.login.orEmpty()}",
                             glyph = M3EIconGlyph.INFO,
-                            onClick = {
-                                ctx.startActivity(Intent(Intent.ACTION_VIEW, issue.htmlUrl.toUri()))
-                            })
+                            onClick = { vm.openWeb(issue.htmlUrl, "#${issue.number} ${issue.title}") })
                     }
                 }
             }

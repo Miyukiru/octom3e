@@ -52,6 +52,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.R
+import io.github.miyukiru.octonya.data.ForkTerm
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.debug.DebugLog
@@ -203,6 +204,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                             hunkStyle = DiffHunkStyle.of(s.diffHunkStyle),
                             inlineStyle = DiffInlineStyle.of(s.diffInlineStyle),
                             hunkColor = DiffHunkColor.of(s.diffHunkColor),
+                            hunkShade = s.diffHunkShade,
                             light = s.themeMode == "light" ||
                                 (s.themeMode == "system" && !isSystemInDarkTheme())),
                         Modifier.padding(top = 4.dp))
@@ -221,6 +223,28 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                     Chips(DiffHunkColor.entries.map { it.id to it.label },
                         s.diffHunkColor, vm::setDiffHunkColor, M3EIconGlyph.PALETTE)
+                    Text("@@ 行底色", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(listOf("off" to "无底色（纯文字）", "on" to "有底色"),
+                        if (s.diffHunkShade) "on" else "off",
+                        { vm.setDiffHunkShade(it == "on") }, M3EIconGlyph.TUNE)
+                    Text("正文自动换行", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(listOf("on" to "自动换行", "off" to "横向滚动"),
+                        if (s.diffWrap) "on" else "off",
+                        { vm.setDiffWrap(it == "on") }, M3EIconGlyph.DESCRIPTION)
+                }
+            }
+        }
+
+        item { ShellSectionLabel("Fork 术语", trailing = "默认复刻") }
+        item {
+            ShellGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("复刻 / 派生 / Fork 的标准叫法", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(ForkTerm.entries.map { it.id to it.label },
+                        s.forkTerm, vm::setForkTerm, M3EIconGlyph.CALL_MERGE)
                 }
             }
         }

@@ -1,16 +1,11 @@
-import java.time.LocalDateTime
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
 
-// 版本号格式 1.YYMMDD.HH，按 Asia/Shanghai 构建时间自动生成。
-// 例：2026-12-25 19 点构建 -> 1.261225.19
-val buildStamp: String = LocalDateTime.now(ZoneId.of("Asia/Shanghai"))
-    .format(DateTimeFormatter.ofPattern("yyMMddHH"))
+// 版本号格式 1.YYMMDD.HH；本版固定为 1.261230.17，不随构建时间变化。
+// 需要升版时只改这一行 stamp（YYMMDDHH）。
+val buildStamp = "26123017"
 val versionLabel = "1.${buildStamp.take(6)}.${buildStamp.takeLast(2)}"
 
 android {

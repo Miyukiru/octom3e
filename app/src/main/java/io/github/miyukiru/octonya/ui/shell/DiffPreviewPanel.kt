@@ -35,7 +35,7 @@ fun DiffPreviewPanel(style: DiffStyle, modifier: Modifier = Modifier) {
     val p: DiffPalette = style.palette()
     val marker = p.markerColor(style)
     val hunkText = buildAnnotatedString {
-        if (style.hunkStyle == DiffHunkStyle.PILL) {
+        if (style.hunkStyle == DiffHunkStyle.PILL && style.hunkShade) {
             withStyle(SpanStyle(color = marker, background = marker.copy(alpha = 0.16f))) { append("@@ ") }
             withStyle(SpanStyle(color = p.textDelSign,
                 background = p.textDelSign.copy(alpha = 0.14f))) { append("-4,3 ") }
@@ -68,18 +68,9 @@ fun DiffPreviewPanel(style: DiffStyle, modifier: Modifier = Modifier) {
     }
     Column(modifier.fillMaxWidth().background(p.bgContainer)
         .padding(vertical = 4.dp)) {
-        // 表头
-        Row(Modifier.fillMaxWidth().height(24.dp).background(p.bgThead),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Line", fontFamily = CodeFont, style = MaterialTheme.typography.labelSmall,
-                color = p.textThead, modifier = Modifier.width(48.dp).padding(start = 8.dp))
-            Text("±", fontFamily = CodeFont, style = MaterialTheme.typography.labelSmall,
-                color = p.textThead, modifier = Modifier.width(28.dp))
-            Text("Content", fontFamily = CodeFont, style = MaterialTheme.typography.labelSmall,
-                color = p.textThead)
-        }
-        // hunk header
-        Row(Modifier.fillMaxWidth().height(24.dp).background(p.bgHunk),
+        // hunk header（表头 Line / ± / Content 已按用户要求移除）
+        Row(Modifier.fillMaxWidth().height(24.dp)
+            .background(if (style.hunkShade) p.bgHunk else p.bgContainer),
             verticalAlignment = Alignment.CenterVertically) {
             Text(hunkText, fontFamily = CodeFont, style = MaterialTheme.typography.labelSmall,
                 maxLines = 1, modifier = Modifier.padding(start = 12.dp))

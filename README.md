@@ -244,3 +244,14 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **网页登录闭环**：WebView 检测会话 Cookie 回传登录页；已登录网页账号后可直接生成 PAT 一键登录，或走应用内设备码授权；令牌创建页顶栏提供矢量「一键登录」。
 - **Star 同步**：`/user/starred` 权威集合替换、乐观项 pending 保护、成功后重新拉取、打开仓库双向核对、主页刷新同步收藏、切账号清空。
 - **README 编译修复**：抽离 `MarkdownBlocks` 后残留 `viewer` 引用与 `remember` 内非法 Composable 调用修正。
+
+### Diff 视图、Fork 术语与 Star 刷新修复（版本 1.261230.17 保持不变）
+
+- **版本号固定**：`buildStamp` 改为常量 `26123017`，`versionName` 稳定为 `1.261230.17`，不随构建时间变化。
+- **去掉 `Line ± Content` 表头**：IdeEditor 与设置页 DiffPreviewPanel 的表头行一并移除。
+- **@@ 阴影可自定义**：新增 `diffHunkShade`（默认关）。关闭时 hunk 行不加 `bgHunk` 整行底色、胶囊也不再微染背景，纯文字显示；设置页与页面内「差异视图样式」均可切「无底色 / 有底色」。
+- **正文自动换行**：新增 `diffWrap`（默认开）。开启时代码区去掉横向滚动，行高用 `heightIn` 自适应，Text 取消 `maxLines=1/softWrap=false`；顶部矢量按钮与设置页可切回「横向滚动」。
+- **表格渲染成完整表格**：`isTableLine` 不再要求首尾都有竖线（`名称 | 说明` 这类 README 表格也能识别）；按连续表格块预计算每列最大字符数生成统一列宽，写入 `DiffTable.columnWidths`，所有行同列等宽；单元格高度自适应、内容可在单元格内换行，不再是「一长一短」的散块。
+- **Fork 标准术语**：设置页「Fork 术语」可选 **复刻（默认）/ 派生 / Fork**，影响列表标题、分区标签、按钮文案、空态提示与派生来源文案；`forkOfRepo` 结构化状态替代文案推断，刷新派生列表不再误判。
+- **复刻项目的 Issues 与讨论**：GitHub 默认关闭 fork 仓库 Issues（API 410），现在自动从 `parent` 原仓库读取 Issues 并在界面标明来源；提供「讨论 Discussions」应用内网页入口、「打开原仓库」入口，Issue 点击也改为应用内网页会话，便于参与讨论。
+- **Star 刷新**：`toggleStar` 成功后本地主页/搜索/详情/收藏列表的 star 计数即时 ±1，「我的收藏」页进入时自动向服务端同步一次；配合已有的 `/user/starred` 权威集合与 pending 乐观项保护。

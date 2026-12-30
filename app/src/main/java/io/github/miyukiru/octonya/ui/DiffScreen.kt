@@ -39,6 +39,7 @@ import io.github.miyukiru.octonya.ui.shell.IdeLine
 import io.github.miyukiru.octonya.ui.shell.ShellIconButton
 import io.github.miyukiru.octonya.util.DiffKind
 import io.github.miyukiru.octonya.util.highlightCode
+import androidx.compose.ui.unit.Dp
 
 /**
  * 全屏 diff：默认使用 diff-view.html 参考视图（13 主题 × 深/浅 + 三档可切换样式），
@@ -82,6 +83,8 @@ fun DiffScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
         gutterColor = p?.textLineNum ?: classic.comment,
         onBack = back,
         diffPalette = p,
+        wordWrap = state.settings.diffWrap,
+        onToggleWrap = { vm.setDiffWrap(!state.settings.diffWrap) },
         tabsRow = if (p != null && csvAvailable) {
             { DiffViewTabs(view, { v -> view = v }, p) }
         } else null,
@@ -135,6 +138,14 @@ private fun DiffStyleSheet(vm: MainViewModel, state: UiState, onDismiss: () -> U
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         StyleChips(DiffHunkColor.entries.map { it.id to it.label },
             s.diffHunkColor, vm::setDiffHunkColor)
+        Text("@@ 行底色", style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        StyleChips(listOf("off" to "无底色（纯文字）", "on" to "有底色"),
+            if (s.diffHunkShade) "on" else "off") { vm.setDiffHunkShade(it == "on") }
+        Text("正文自动换行", style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        StyleChips(listOf("on" to "自动换行", "off" to "横向滚动"),
+            if (s.diffWrap) "on" else "off") { vm.setDiffWrap(it == "on") }
     }
 }
 
@@ -183,14 +194,36 @@ private fun buildDiffLines(
     // 对应 HTML 的 .nested-table / .nested-table-wrap，不再把竖线当普通文本染色。
     val tableHeaderIdx = mutableSetOf<Int>()
     val tableSkip = mutableSetOf<Int>()
+    val columnWidths = mutableMapOf<Int, List<Dp>>()
     var inTable = false
+    var block = mutableListOf<Int>()
+    fun flushBlock() {
+        if (block.isEmpty()) return
+        // 等宽字体按字符数估列宽：整块取每列最大值，所有行同列等宽，形成完整表格
+        var cols = 0
+        val maxChars = mutableMapOf<Int, Int>()
+        block.forEach { i ->
+            val cells = splitCells(parsed[i].text)
+            cols = maxOf(cols, cells.size)
+            cells.forEachIndexed { c, v ->
+                maxChars[c] = maxOf(maxChars[c] ?: 0, v.length)
+            }
+        }
+        val widths = (0 until cols).map { c ->
+            ((maxChars[c] ?: 6).coerceIn(6, 44) * 7.2f + 18f).dp
+        }
+        block.forEach { i -> columnWidths[i] = widths }
+        block = mutableListOf()
+    }
     parsed.forEachIndexed { i, dl ->
-        val isT = isTableLine(dl.text) && !isTableSeparator(dl.text)
         if (isTableSeparator(dl.text)) { tableSkip += i; return@forEachIndexed }
+        val isT = isTableLine(dl.text)
         if (isT) {
             if (!inTable) { tableHeaderIdx += i; inTable = true }
-        } else inTable = false
+            block += i
+        } else { flushBlock(); inTable = false }
     }
+    flushBlock()
     var oldNo = 0; var newNo = 0
     return parsed.mapIndexedNotNull { index, dl ->
         val body = dl.text.removePrefix("+").removePrefix("-")
@@ -215,7 +248,8 @@ private fun buildDiffLines(
         if (p != null && index in tableSkip) return@mapIndexedNotNull null
         if (p != null && isTableLine(dl.text) && !isTableSeparator(dl.text)) {
             return@mapIndexedNotNull tableLine(dl, p, num,
-                header = index in tableHeaderIdx)
+                header = index in tableHeaderIdx,
+                columnWidths = columnWidths[index].orEmpty())
         }
 
         // 正文：语法高亮 + 行内差异着色
@@ -262,7 +296,8 @@ private fun buildDiffLines(
         when (dl.kind) {
             DiffKind.HUNK -> {
                 val mc = p.markerColor(style)
-                val pill = style.hunkStyle == DiffHunkStyle.PILL
+                // 阴影开关关闭时：既不加整行底色，也不给胶囊加微染背景
+                val pill = style.hunkStyle == DiffHunkStyle.PILL && style.hunkShade
                 val hunk = buildAnnotatedString {
                     val m = Regex("""@@\s+(-\d+(?:,\d+)?)\s+(\+\d+(?:,\d+)?)\s+@@\s*(.*)""").find(dl.text)
                     fun piece(str: String, c: androidx.compose.ui.graphics.Color, bgAlpha: Float) {
@@ -278,7 +313,8 @@ private fun buildDiffLines(
                         }
                     } else piece(dl.text, mc, 0.16f)
                 }
-                IdeLine(gutter = "", text = hunk, background = p.bgHunk,
+                IdeLine(gutter = "", text = hunk,
+                    background = if (style.hunkShade) p.bgHunk else p.bgContainer,
                     color = p.textHunk, borderColor = p.borderContainer, fullSpan = true)
             }
             DiffKind.ADD -> IdeLine(gutter = num, text = text, background = p.bgAdd,

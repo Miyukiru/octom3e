@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
@@ -73,7 +74,9 @@ data class DiffTable(
     val signColor: Color = Color.Transparent,
     /** CSV 单元格级差异：哪些列被改过，以及旧值（用于 old → new 展示） */
     val modified: Set<Int> = emptySet(),
-    val oldValues: Map<Int, String> = emptyMap()
+    val oldValues: Map<Int, String> = emptyMap(),
+    /** 整块表格统一列宽：同一列在所有行里宽度一致，才是一张完整的表格。 */
+    val columnWidths: List<androidx.compose.ui.unit.Dp> = emptyList()
 )
 
 /**
@@ -94,7 +97,9 @@ fun IdeEditor(
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
     diffPalette: DiffPalette? = null,
-    tabsRow: @Composable (() -> Unit)? = null
+    tabsRow: @Composable (() -> Unit)? = null,
+    wordWrap: Boolean = false,
+    onToggleWrap: (() -> Unit)? = null
 ) {
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
@@ -148,6 +153,10 @@ fun IdeEditor(
             ShellIconButton(M3EIconGlyph.TUNE,
                 onClick = { fontScale = 1f },
                 tint = MaterialTheme.colorScheme.onSurface)
+            if (onToggleWrap != null) ShellIconButton(M3EIconGlyph.DESCRIPTION,
+                onClick = onToggleWrap,
+                tint = if (wordWrap) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurface)
             actions()
         }
         // 副标题（路径 / 变更统计）
@@ -160,29 +169,15 @@ fun IdeEditor(
         }
         tabsRow?.invoke()
         // ── 代码区 ──
-        Column(Modifier.weight(1f).fillMaxWidth()
-            .verticalScroll(vScroll).horizontalScroll(hScroll).then(pinch)) {
-            if (diffPalette != null) {
-                // HTML 参考的表头：Line / ± / Content 三列
-                Row(Modifier.fillMaxWidth().height(30.dp)
-                    .background(diffPalette.bgThead),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Text("Line", fontFamily = CodeFont,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = diffPalette.textThead, textAlign = TextAlign.Center,
-                        modifier = Modifier.width(48.dp))
-                    Text("±", fontFamily = CodeFont,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = diffPalette.textThead, textAlign = TextAlign.Center,
-                        modifier = Modifier.width(28.dp))
-                    Text("Content", fontFamily = CodeFont,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = diffPalette.textThead,
-                        modifier = Modifier.padding(start = 12.dp))
-                }
-            }
+        // 自动换行时不再套横向滚动，行内 Text 才有有限宽度可折行。
+        val scroll = Modifier.verticalScroll(vScroll)
+            .then(if (wordWrap) Modifier else Modifier.horizontalScroll(hScroll))
+        Column(Modifier.weight(1f).fillMaxWidth().then(scroll).then(pinch)) {
+            // 表头 Line / ± / Content 已按用户要求移除
             lines.forEach { line ->
-                Row(Modifier.fillMaxWidth().height(lineHeight)
+                val flexible = wordWrap || line.table != null
+                Row(Modifier.fillMaxWidth()
+                    .then(if (flexible) Modifier.heightIn(min = lineHeight) else Modifier.height(lineHeight))
                     .background(line.background)
                     .drawBehind {
                         if (diffPalette != null && line.borderColor != Color.Transparent)
@@ -193,15 +188,17 @@ fun IdeEditor(
                     },
                     verticalAlignment = Alignment.CenterVertically) {
                     if (diffPalette != null && line.table != null) {
-                        DiffTableRow(line.table, baseSize, fontScale, lineHeight)
+                        DiffTableRow(line.table, baseSize, fontScale, lineHeight, wordWrap)
                     } else if (diffPalette != null && line.fullSpan) {
                         // hunk header 跨三列，背景用自己的 bgHunk
                         Text(text = line.text, fontFamily = CodeFont,
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * fontScale),
                             color = if (line.color == Color.Transparent)
                                 diffPalette.textHunk else line.color,
-                            maxLines = 1, softWrap = false,
-                            modifier = Modifier.padding(start = 12.dp, end = 24.dp))
+                            maxLines = if (wordWrap) Int.MAX_VALUE else 1,
+                            softWrap = wordWrap,
+                            modifier = Modifier.padding(start = 12.dp, end = 24.dp)
+                                .then(if (wordWrap) Modifier.weight(1f) else Modifier))
                     } else {
                         Text(line.gutter, fontFamily = CodeFont,
                             style = MaterialTheme.typography.labelSmall.copy(fontSize = baseSize * 0.85f),
@@ -224,9 +221,11 @@ fun IdeEditor(
                             color = if (line.color == Color.Transparent)
                                 (diffPalette?.textCode ?: MaterialTheme.colorScheme.onSurface)
                             else line.color,
-                            maxLines = 1, softWrap = false,
+                            maxLines = if (wordWrap) Int.MAX_VALUE else 1,
+                            softWrap = wordWrap,
                             modifier = Modifier.padding(start = if (diffPalette != null) 6.dp else 12.dp,
-                                end = 24.dp))
+                                end = 24.dp)
+                                .then(if (wordWrap) Modifier.weight(1f) else Modifier))
                     }
                 }
             }
@@ -261,7 +260,8 @@ private fun Spacer8() = androidx.compose.foundation.layout.Spacer(Modifier.width
 /** 结构化表格行：行号槽 + ± 槽 + 单元格（1px 边框、表头铺底、修改态高亮）。 */
 @Composable
 private fun DiffTableRow(t: DiffTable, baseSize: androidx.compose.ui.unit.TextUnit,
-                         fontScale: Float, lineHeight: androidx.compose.ui.unit.Dp) {
+                         fontScale: Float, lineHeight: androidx.compose.ui.unit.Dp,
+                         wrap: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(t.num, fontFamily = CodeFont,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = baseSize * 0.85f),
@@ -280,7 +280,11 @@ private fun DiffTableRow(t: DiffTable, baseSize: androidx.compose.ui.unit.TextUn
                     changed -> t.cellBorder.copy(alpha = 0.16f)
                     else -> Color.Transparent
                 }
-                Box(Modifier.widthIn(min = 76.dp).height(lineHeight - 4.dp)
+                // 同一块表格里所有行共用列宽，超长内容在单元格内换行而不是拉宽整列
+                val w = t.columnWidths.getOrNull(i)
+                val cellW = if (w != null) Modifier.width(w * fontScale)
+                    else Modifier.widthIn(min = 76.dp)
+                Box(cellW.heightIn(min = lineHeight - 4.dp)
                     .background(bg)
                     .then(if (changed) Modifier.background(
                         t.cellBorder.copy(alpha = 0.24f)) else Modifier)
@@ -293,7 +297,7 @@ private fun DiffTableRow(t: DiffTable, baseSize: androidx.compose.ui.unit.TextUn
                         drawLine(c, androidx.compose.ui.geometry.Offset(size.width - 1f, 0f),
                             androidx.compose.ui.geometry.Offset(size.width - 1f, size.height), 1f)
                     }
-                    .padding(horizontal = 8.dp),
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
                     contentAlignment = Alignment.CenterStart) {
                     if (changed && t.oldValues.containsKey(i)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -302,7 +306,8 @@ private fun DiffTableRow(t: DiffTable, baseSize: androidx.compose.ui.unit.TextUn
                                     fontSize = baseSize * fontScale * 0.85f),
                                 color = t.cellBorder,
                                 textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
-                                maxLines = 1)
+                                maxLines = if (wrap) Int.MAX_VALUE else 1,
+                                softWrap = wrap)
                             Text(" → ", fontFamily = CodeFont,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = t.numColor)
@@ -311,7 +316,8 @@ private fun DiffTableRow(t: DiffTable, baseSize: androidx.compose.ui.unit.TextUn
                                     fontSize = baseSize * fontScale),
                                 color = t.textColor,
                                 fontWeight = androidx.compose.ui.text.font.FontWeight.W600,
-                                maxLines = 1)
+                                maxLines = if (wrap) Int.MAX_VALUE else 1,
+                                softWrap = wrap)
                         }
                     } else Text(cell, fontFamily = CodeFont,
                         style = MaterialTheme.typography.labelMedium.copy(
@@ -319,7 +325,7 @@ private fun DiffTableRow(t: DiffTable, baseSize: androidx.compose.ui.unit.TextUn
                         color = if (t.header) t.headerFg else t.textColor,
                         fontWeight = if (t.header) androidx.compose.ui.text.font.FontWeight.W600
                             else androidx.compose.ui.text.font.FontWeight.Normal,
-                        maxLines = 1, softWrap = false)
+                        maxLines = if (wrap) Int.MAX_VALUE else 1, softWrap = wrap)
                 }
             }
         }

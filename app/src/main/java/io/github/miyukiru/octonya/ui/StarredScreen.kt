@@ -11,6 +11,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.data.MainViewModel
@@ -25,6 +26,9 @@ import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 /** 历史 Star 收藏列表：GET /user/starred（star+json，带收藏时间），按收藏时间倒序。 */
 @Composable
 fun StarredScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back: () -> Unit) {
+    // 进入页面即向服务端同步一次，避免从详情页 star 后回到这里仍是旧数据
+    LaunchedEffect(Unit) { vm.loadStarred() }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {

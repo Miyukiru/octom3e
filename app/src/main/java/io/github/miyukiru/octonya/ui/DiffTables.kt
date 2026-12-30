@@ -47,17 +47,21 @@ import io.github.miyukiru.octonya.util.parseDiffLines
  * 修掉旧版把 "|" 当普通文本染色、split("|") 产生首尾空段、列不对齐的 bug。
  */
 
-/** `| a | b |` 或 `a,b,c` 形式的表格数据行；忽略 Markdown 分隔行 `| --- |`。 */
+/** `| a | b |`、`a | b`（无首尾竖线）或 `a,b,c` 形式的表格数据行。 */
 fun isTableLine(raw: String, csvLike: Boolean = false): Boolean {
     val s = raw.trimStart().removePrefix("+").removePrefix("-").trim()
     if (csvLike) return s.contains(',') || s.contains('\t')
-    return s.startsWith("|") && s.endsWith("|") && s.length > 2
+    // 不再要求首尾都有竖线：README 里大量表格写成 `名称 | 说明`，
+    // 旧判定把它们当普通文本，竖线只是被染成列边界色，看起来一长一短不像表格。
+    if (s.contains("||") || !s.contains('|')) return false
+    return s.split('|').size >= 2
 }
 
 fun isTableSeparator(raw: String): Boolean {
     val s = raw.trimStart().removePrefix("+").removePrefix("-").trim()
-    if (!s.startsWith("|")) return false
-    return s.trim('|').split('|').all { it.trim().matches(Regex(""":?-{2,}:?""")) }
+    if (!s.contains('|')) return false
+    val parts = s.trim('|').split('|').filter { it.isNotBlank() }
+    return parts.size >= 2 && parts.all { it.trim().matches(Regex(""":?-{2,}:?""")) }
 }
 
 /** 统一按 Markdown 竖线或 CSV 逗号切列，去掉首尾空段并 trim。 */
@@ -72,7 +76,8 @@ fun splitCells(raw: String, csvLike: Boolean = false): List<String> {
 /** 把连续表格行转成结构化 IdeLine；返回 null 表示该行不是表格（走普通文本逻辑）。 */
 fun tableLine(
     dl: io.github.miyukiru.octonya.util.DiffLine, p: DiffPalette,
-    rowNum: String, header: Boolean = false, csvLike: Boolean = false
+    rowNum: String, header: Boolean = false, csvLike: Boolean = false,
+    columnWidths: List<androidx.compose.ui.unit.Dp> = emptyList()
 ): IdeLine? {
     if (!isTableLine(dl.text, csvLike)) return null
     val cells = splitCells(dl.text, csvLike)
@@ -91,7 +96,8 @@ fun tableLine(
             cells = cells, header = header,
             border = p.borderContainer, cellBorder = border,
             headerBg = p.bgThead, headerFg = p.textThead,
-            textColor = fg, numColor = numColor, signColor = signColor))
+            textColor = fg, numColor = numColor, signColor = signColor,
+            columnWidths = columnWidths))
 }
 
 /** 是否需要显示 CSV 面板：文件是表格类，或 patch 里出现 CSV 数据行。 */

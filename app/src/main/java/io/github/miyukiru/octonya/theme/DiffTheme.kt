@@ -102,6 +102,8 @@ data class DiffStyle(
     val hunkStyle: DiffHunkStyle = DiffHunkStyle.PILL,
     val inlineStyle: DiffInlineStyle = DiffInlineStyle.BG,
     val hunkColor: DiffHunkColor = DiffHunkColor.SEMANTIC,
+    /** false：@@ 行不加整行底色与胶囊阴影，纯文字显示（用户可自行开启）。 */
+    val hunkShade: Boolean = false,
     val light: Boolean = false
 ) {
     /** "classic" 表示沿用原来的语法色板方案（LocalSyntaxPalette），不套 HTML 主题。 */

@@ -38,7 +38,8 @@ data class UiState(
     val webUrl: String? = null, val webTitle: String = "GitHub 网页",
     val webSignedIn: Boolean = false, val webUser: String? = null,
     val forkList: List<Repo> = emptyList(), val forkTitle: String = "复刻",
-    val forkLoading: Boolean = false,
+    val forkLoading: Boolean = false, val forkOfRepo: String? = null,
+    val issuesFromParent: String? = null,
     val repoTab: Int = 0
 )
 
@@ -148,6 +149,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDiffHunkStyle(v: String) = viewModelScope.launch { store.setDiffHunkStyle(v) }
     fun setDiffInlineStyle(v: String) = viewModelScope.launch { store.setDiffInlineStyle(v) }
     fun setDiffHunkColor(v: String) = viewModelScope.launch { store.setDiffHunkColor(v) }
+    fun setDiffHunkShade(v: Boolean) = viewModelScope.launch { store.setDiffHunkShade(v) }
+    fun setDiffWrap(v: Boolean) = viewModelScope.launch { store.setDiffWrap(v) }
+    fun setForkTerm(v: String) = viewModelScope.launch { store.setForkTerm(v) }
     fun setMirrorCustom(v: String) = viewModelScope.launch { store.setMirrorCustom(v) }
     fun dismissAbout() = viewModelScope.launch {
         store.setAboutShown(true); _ui.update { it.copy(showAbout = false) }
@@ -266,6 +270,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             runCatching { if (was) api.unstar(o, repo.name) else api.star(o, repo.name) }
                 .onSuccess {
                     pendingStars -= key
+                    // 本地各处 star 计数即时 ±1：主页仓库列表、搜索结果、当前详情、
+                    // 收藏列表都不必等网络回包才变化。
+                    val delta = if (was) -1 else 1
+                    fun Repo.bump() = copy(stars = (stars + delta).coerceAtLeast(0))
+                    _ui.update { st ->
+                        st.copy(
+                            repos = st.repos.map { if (it.fullName.equals(repo.fullName, true)) it.bump() else it },
+                            searchResults = st.searchResults.map {
+                                if (it.fullName.equals(repo.fullName, true)) it.bump() else it },
+                            starredRepos = st.starredRepos.map {
+                                if (it.fullName.equals(repo.fullName, true)) it.bump() else it },
+                            selectedRepo = st.selectedRepo?.let {
+                                if (it.fullName.equals(repo.fullName, true)) it.bump() else it })
+                    }
                     // 服务端成功后拉一次权威列表：补齐收藏时间、按收藏时间重排、
                     // 同时纠正其它端（网页/其它设备）改动造成的不一致。
                     loadStarred()
@@ -308,21 +326,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** 查看某仓库的派生列表（谁复刻了它）。 */
     fun loadForksOf(repo: Repo) = viewModelScope.launch {
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
-        _ui.update { it.copy(forkTitle = "派生自 ${repo.fullName}", forkList = emptyList(), forkLoading = true) }
+        val term = ForkTerm.of(_ui.value.settings.forkTerm)
+        _ui.update { it.copy(forkTitle = term.ofRepo(repo.fullName), forkOfRepo = repo.fullName,
+            forkList = emptyList(), forkLoading = true) }
         val v = api.forksOf(o, repo.name)
         _ui.update { it.copy(forkList = v, forkLoading = false) }
     }
     /** 查看我复刻过的项目。 */
     fun loadMyForks() = viewModelScope.launch {
-        _ui.update { it.copy(forkTitle = "我复刻的项目", forkList = emptyList(), forkLoading = true) }
+        val term = ForkTerm.of(_ui.value.settings.forkTerm)
+        _ui.update { it.copy(forkTitle = term.listTitle, forkOfRepo = null,
+            forkList = emptyList(), forkLoading = true) }
         val v = api.myForks()
         _ui.update { it.copy(forkList = v, forkLoading = false) }
     }
     fun refreshForks() = viewModelScope.launch {
-        val t = _ui.value.forkTitle
-        val v = if (t.startsWith("派生自 ") && _ui.value.selectedRepo != null) {
-            val r = _ui.value.selectedRepo!!
-            api.forksOf(r.owner.login.ifBlank { r.fullName.substringBefore('/') }, r.name)
+        val of = _ui.value.forkOfRepo
+        val v = if (of != null) {
+            val o = of.substringBefore('/'); val r = of.substringAfter('/')
+            api.forksOf(o, r)
         } else api.myForks()
         _ui.update { it.copy(forkList = v, forkLoading = false) }
     }
@@ -334,7 +356,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
         runCatching { api.forkRepo(o, repo.name) }
             .onSuccess { r ->
-                _ui.update { it.copy(loading = false, error = "已复刻到 ${r.fullName}") }
+                val term = ForkTerm.of(_ui.value.settings.forkTerm)
+                _ui.update { it.copy(loading = false, error = "已${term.action}到 ${r.fullName}") }
                 loadHome()
             }
             .onFailure(::err)
@@ -387,10 +410,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setRepoTab(i: Int) = _ui.update { it.copy(repoTab = i) }
 
+    /** 复刻项目：在应用内打开其原仓库详情（Issues / 讨论都在原仓库进行）。 */
+    fun openParentRepo(fullName: String) = viewModelScope.launch {
+        val o = fullName.substringBefore('/'); val r = fullName.substringAfter('/')
+        runCatching { api.repository(o, r) }.onSuccess { openRepo(it) }
+            .onFailure { openWeb("https://github.com/$fullName", fullName) }
+    }
+
     fun openRepo(repo: Repo) {
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }; val r = repo.name
         // 立即清掉上一个仓库的数据，避免切换瞬间闪出旧 README / 旧列表
+        val parent = repo.parent?.fullName?.takeIf { it.isNotBlank() && repo.fork }
         _ui.update { it.copy(selectedRepo = repo, treePath = "", repoTab = 0,
+            issuesFromParent = parent,
             readme = null, issues = emptyList(), pulls = emptyList(), commits = emptyList(),
             releases = emptyList(), tree = emptyList(), fileContent = null, diffFiles = emptyList(),
             readmeVariants = emptyList(), readmePath = "") }
@@ -406,7 +438,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _ui.update { it.copy(readmeVariants = v, readmePath = v.firstOrNull().orEmpty()) }
         }
         viewModelScope.launch {
-            val v = runCatching { api.issues(o, r) }.getOrDefault(emptyList())
+            // GitHub 默认关闭 fork 仓库的 Issues（API 返回 410），改从原仓库读取，
+            // 这样复刻项目也能看 Issues；界面会标明来源并提供原仓库讨论入口。
+            val io = parent?.substringBefore('/') ?: o
+            val ir = parent?.substringAfter('/') ?: r
+            val v = runCatching { api.issues(io, ir) }.getOrDefault(emptyList())
             if (_ui.value.selectedRepo?.fullName == repo.fullName) _ui.update { it.copy(issues = v) }
         }
         viewModelScope.launch {

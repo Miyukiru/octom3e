@@ -112,7 +112,8 @@ fun OctoNyaApp(vm: MainViewModel) {
             themeId = s.diffThemeId,
             hunkStyle = DiffHunkStyle.of(s.diffHunkStyle),
             inlineStyle = DiffInlineStyle.of(s.diffInlineStyle),
-            hunkColor = DiffHunkColor.of(s.diffHunkColor))) {
+            hunkColor = DiffHunkColor.of(s.diffHunkColor),
+            hunkShade = s.diffHunkShade)) {
         // ── 内容层（必须先绘制）──
         // 登录 -> 主界面也是一次转场：淡入 + 轻微上移 + 缩放，不再硬切
         AnimatedContent(targetState = s.token == null, label = "auth-root",

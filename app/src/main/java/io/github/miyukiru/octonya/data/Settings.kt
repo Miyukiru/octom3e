@@ -43,8 +43,30 @@ data class AppSettings(
     val accounts: List<Account> = emptyList(), val activeAccountId: String? = null,
     // 差异视图：HTML 参考主题 + 三个可切换样式；"classic" 为原来的语法色板方案
     val diffThemeId: String = "default", val diffHunkStyle: String = "pill",
-    val diffInlineStyle: String = "bg", val diffHunkColor: String = "semantic"
+    val diffInlineStyle: String = "bg", val diffHunkColor: String = "semantic",
+    // @@ 行底色（可关）、正文自动换行、Fork 标准术语
+    val diffHunkShade: Boolean = false, val diffWrap: Boolean = true,
+    val forkTerm: String = "fuke"
 )
+
+/** Fork 标准术语：默认「复刻」，可选「派生」或纯英文 Fork。 */
+enum class ForkTerm(val id: String, val label: String) {
+    FUKE("fuke", "复刻"), PAISHENG("paisheng", "派生"), FORK("fork", "Fork");
+    val action: String get() = label
+    val listTitle: String get() = when (this) {
+        FUKE -> "我复刻的项目"; PAISHENG -> "我派生的项目"; FORK -> "My forks"
+    }
+    val sectionLabel: String get() = when (this) {
+        FUKE -> "复刻项目"; PAISHENG -> "派生项目"; FORK -> "Forks"
+    }
+    fun ofRepo(fullName: String): String = when (this) {
+        FUKE -> "复刻自 $fullName"; PAISHENG -> "派生自 $fullName"; FORK -> "Forks of $fullName"
+    }
+    fun fromParent(fullName: String): String = when (this) {
+        FUKE -> "复刻自 $fullName"; PAISHENG -> "派生自 $fullName"; FORK -> "Forked from $fullName"
+    }
+    companion object { fun of(id: String) = entries.firstOrNull { it.id == id } ?: FUKE }
+}
 
 class SettingsStore(private val context: Context) {
     companion object {
@@ -71,6 +93,9 @@ class SettingsStore(private val context: Context) {
         private val DIFF_HUNK_STYLE = stringPreferencesKey("diff_hunk_style")
         private val DIFF_INLINE_STYLE = stringPreferencesKey("diff_inline_style")
         private val DIFF_HUNK_COLOR = stringPreferencesKey("diff_hunk_color")
+        private val DIFF_HUNK_SHADE = booleanPreferencesKey("diff_hunk_shade")
+        private val DIFF_WRAP = booleanPreferencesKey("diff_wrap")
+        private val FORK_TERM = stringPreferencesKey("fork_term")
         private val gson = Gson()
         private val accountListType = object : TypeToken<List<Account>>() {}.type
 
@@ -101,7 +126,9 @@ class SettingsStore(private val context: Context) {
                 else if (p[LIGHT_MODE] == true) "light" else "dark",
             accounts = accounts, activeAccountId = p[ACTIVE_ACCOUNT] ?: accounts.firstOrNull()?.id,
             diffThemeId = p[DIFF_THEME] ?: "default", diffHunkStyle = p[DIFF_HUNK_STYLE] ?: "pill",
-            diffInlineStyle = p[DIFF_INLINE_STYLE] ?: "bg", diffHunkColor = p[DIFF_HUNK_COLOR] ?: "semantic") }
+            diffInlineStyle = p[DIFF_INLINE_STYLE] ?: "bg", diffHunkColor = p[DIFF_HUNK_COLOR] ?: "semantic",
+            diffHunkShade = p[DIFF_HUNK_SHADE] ?: false, diffWrap = p[DIFF_WRAP] ?: true,
+            forkTerm = p[FORK_TERM] ?: "fuke") }
 
     private suspend fun edit(block: MutablePreferences.() -> Unit) { context.ds.edit { it.block() } }
 
@@ -145,6 +172,9 @@ class SettingsStore(private val context: Context) {
     suspend fun setDiffHunkStyle(v: String) = edit { set(DIFF_HUNK_STYLE, v) }
     suspend fun setDiffInlineStyle(v: String) = edit { set(DIFF_INLINE_STYLE, v) }
     suspend fun setDiffHunkColor(v: String) = edit { set(DIFF_HUNK_COLOR, v) }
+    suspend fun setDiffHunkShade(v: Boolean) = edit { set(DIFF_HUNK_SHADE, v) }
+    suspend fun setDiffWrap(v: Boolean) = edit { set(DIFF_WRAP, v) }
+    suspend fun setForkTerm(v: String) = edit { set(FORK_TERM, v) }
     suspend fun setTheme(v: String) = edit { set(THEME, v) }
     suspend fun setCustom(p: String, b: String, s: String, a: String) =
         edit { set(CP, p); set(CB, b); set(CS, s); set(CA, a) }
