@@ -25,6 +25,8 @@ sealed class MdBlock {
     data class BadgeRow(val items: List<Pair<String, String>>) : MdBlock()
     data class Table(val header: List<String>, val rows: List<List<String>>,
                      val align: List<Int>) : MdBlock()
+    /** HTML <details><summary>…</summary> 折叠块，body 是内部 Markdown 块。 */
+    data class Details(val summary: String, val body: List<MdBlock>) : MdBlock()
 }
 
 /** 徽章 URL 特征：shields.io / badgen / GitHub Actions badge / codecov 等静态徽章。 */
@@ -38,19 +40,61 @@ private fun isBadgeUrl(u: String): Boolean {
         (l.contains("workflows/") || l.contains("actions/") || l.contains("badge"))
 }
 
-/** 从一行里抽出所有 <img> 的 (alt, src)，用于徽章行。 */
-private fun htmlImages(line: String): List<Pair<String, String>> =
-    Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(line).mapNotNull { tag ->
+/** 从一行里抽出所有 <img> / <source srcset> 的 (alt, src)，用于徽章行与正文图片。 */
+private fun htmlImages(line: String): List<Pair<String, String>> {
+    val tags = Regex("""<img\b[^>]*>|<source\b[^>]*>""", RegexOption.IGNORE_CASE).findAll(line).toList()
+    return tags.mapNotNull { tag ->
         val t = tag.value
-        val src = Regex("""src\s*=\s*["']([^"']+)["']""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1)
-        val alt = Regex("""alt\s*=\s*["']([^"']*)["']""", RegexOption.IGNORE_CASE).find(t)?.groupValues?.get(1).orEmpty()
-        src?.let { alt to it }
-    }.toList()
+        val src = Regex("""(?:src|srcset)\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))""",
+            RegexOption.IGNORE_CASE).find(t)?.let { m ->
+            (m.groupValues[1].ifBlank { m.groupValues[2] }).ifBlank { m.groupValues[3] }
+        }
+        val alt = Regex("""alt\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOption.IGNORE_CASE)
+            .find(t)?.let { m -> m.groupValues[1].ifBlank { m.groupValues[2] } }.orEmpty()
+        src?.let { alt to decodeEntities(it.trim().substringBefore(' ').substringBefore(',')) }
+    }
+}
 
-/** 去掉常见的无语义 HTML 包裹标签，避免 README 里直接显示 <p align="center"> 源码。 */
-private fun stripHtml(s: String): String = s
-    .replace(Regex("""</?(?:p|div|span|a|center|b|i|em|strong|br|h[1-6])\b[^>]*>""", RegexOption.IGNORE_CASE), "")
-    .trim()
+/** HTML 实体解码：&amp; &lt; &gt; &quot; &apos; &nbsp; &#39; &#x1F600; 等。 */
+fun decodeEntities(s: String): String {
+    val named = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"",
+        "apos" to "'", "nbsp" to " ", "ndash" to "–", "mdash" to "—",
+        "hellip" to "…", "copy" to "©", "reg" to "®", "trade" to "™",
+        "lsquo" to "‘", "rsquo" to "’", "ldquo" to "“", "rdquo" to "”",
+        "bull" to "•", "middot" to "·", "times" to "×", "divide" to "÷")
+    return Regex("""&(#x[0-9A-Fa-f]+|#\d+|[A-Za-z][A-Za-z0-9]*);""").replace(s) { m ->
+        val k = m.groupValues[1]
+        when {
+            k.startsWith("#x") || k.startsWith("#X") -> runCatching {
+                k.drop(2).toInt(16).let { String(Character.toChars(it)) }
+            }.getOrDefault(m.value)
+            k.startsWith("#") -> runCatching {
+                k.drop(1).toInt().let { String(Character.toChars(it)) }
+            }.getOrDefault(m.value)
+            else -> named[k] ?: named[k.lowercase()] ?: m.value
+        }
+    }
+}
+
+/** README 里常见的无语义 HTML 标签：全部剥掉，只留内容（<br> 变空格）。 */
+private val HTML_DROP = Regex(
+    """</?(?:p|div|span|a|center|b|i|em|strong|br|h[1-6]|details|summary|sub|sup|""" +
+    """table|thead|tbody|tfoot|tr|td|th|caption|colgroup|col|ul|ol|li|dl|dt|dd|""" +
+    """small|big|u|s|del|ins|mark|kbd|samp|var|abbr|cite|q|blockquote|pre|code|""" +
+    """figure|figcaption|picture|source|section|article|header|footer|nav|main|aside|""" +
+    """font|ruby|rt|rp|wbr|iframe|video|audio|track|hr|button|label|form|input|""" +
+    """select|option|textarea|svg|path|g|defs|use|style|script|noscript|meta|link|""" +
+    """bdi|bdo|time|data|output|progress|meter|dialog|template|slot)\b[^>]*/?>""",
+    RegexOption.IGNORE_CASE)
+
+private fun stripHtml(s: String): String {
+    val withBreaks = Regex("""<br\s*/?>""", RegexOption.IGNORE_CASE).replace(s, " ")
+    return decodeEntities(HTML_DROP.replace(withBreaks, "")).trim()
+}
+
+/** HTML 开标签名（小写），用于识别 <details> / <summary> / <table> 块。 */
+private fun tagName(line: String): String? =
+    Regex("""^\s*<([a-zA-Z][a-zA-Z0-9-]*)""").find(line)?.groupValues?.get(1)?.lowercase()
 
 fun parseMarkdown(src: String): List<MdBlock> {
     val out = mutableListOf<MdBlock>()
@@ -66,11 +110,32 @@ fun parseMarkdown(src: String): List<MdBlock> {
         val c = cells(line)
         return c.isNotEmpty() && c.all { Regex("^:?-{3,}:?$").matches(it) }
     }
-    val lines = src.lines()
+    // 跨行 <img>/<source> 标签先压成单行，否则 src 会被拆到下一行而抽不出图片
+    val normalized = Regex("""<(?:img|source|picture)\b[^>]*>""", RegexOption.IGNORE_CASE)
+        .replace(src) { it.value.replace(Regex("""[\r\n]+"""), " ") }
+    val lines = normalized.lines()
     var idx = 0
     while (idx < lines.size) {
         val raw = lines[idx]
         val line = raw.trimEnd()
+        // <details><summary>…</summary> 折叠块：收集到 </details>，内部内容递归解析成 Markdown 块
+        if (tagName(line) == "details") {
+            flush()
+            val buf = mutableListOf<String>()
+            var j = idx + 1
+            while (j < lines.size && !lines[j].contains("</details", ignoreCase = true)) {
+                buf += lines[j]; j++
+            }
+            val sumLine = buf.firstOrNull { it.contains("<summary", ignoreCase = true) }.orEmpty()
+            val summary = Regex("""<summary\b[^>]*>(.*?)</summary>""", RegexOption.IGNORE_CASE)
+                .find(sumLine)?.groupValues?.get(1)
+                ?.let { stripHtml(it) }.orEmpty().ifBlank { "展开详情" }
+            val body = buf.filterNot { it.contains("<summary", ignoreCase = true) ||
+                it.contains("</summary", ignoreCase = true) || it.isBlank() }
+            out += MdBlock.Details(summary, parseMarkdown(body.joinToString("\n")))
+            idx = (j + 1).coerceAtMost(lines.size)
+            continue
+        }
         // 表格：| 表头 | 紧跟 | --- | 分隔行
         if (line.trim().startsWith("|") && idx + 1 < lines.size && isDivider(lines[idx + 1])) {
             flush()
@@ -98,20 +163,23 @@ fun parseMarkdown(src: String): List<MdBlock> {
         if (line.isBlank()) { flush(); idx++; continue }
         if (Regex("^\\s*([-*_]\\s*){3,}$").matches(line)) { flush(); out += MdBlock.Rule; idx++; continue }
         val h = Regex("^(#{1,6})\\s+(.*)$").find(line)
-        if (h != null) { flush(); out += MdBlock.Heading(h.groupValues[1].length, h.groupValues[2].trim()); idx++; continue }
+        if (h != null) { flush(); out += MdBlock.Heading(h.groupValues[1].length,
+            stripHtml(h.groupValues[2])); idx++; continue }
         val ul = Regex("^\\s*[-*+]\\s+(.*)$").find(line)
-        if (ul != null) { flush(); out += MdBlock.ListItem(ul.groupValues[1], false, 0); idx++; continue }
+        if (ul != null) { flush(); out += MdBlock.ListItem(stripHtml(ul.groupValues[1]), false, 0); idx++; continue }
         val ol = Regex("^\\s*(\\d+)[.)]\\s+(.*)$").find(line)
-        if (ol != null) { flush(); out += MdBlock.ListItem(ol.groupValues[2], true,
+        if (ol != null) { flush(); out += MdBlock.ListItem(stripHtml(ol.groupValues[2]), true,
             ol.groupValues[1].toIntOrNull() ?: 1); idx++; continue }
         val q = Regex("^\\s*>\\s?(.*)$").find(line)
-        if (q != null) { flush(); out += MdBlock.Quote(q.groupValues[1]); idx++; continue }
+        if (q != null) { flush(); out += MdBlock.Quote(stripHtml(q.groupValues[1])); idx++; continue }
         // 链接包裹图片：[![alt](badge)](link)（GitHub README 最常见写法），
         // 之前只剥掉内层图片，残留 "](LICENSE)" 之类的方括号尾巴露在正文里。
         val linkedImgs = Regex("""\[!\[([^]]*)]\(([^)]+)\)]\([^)]+\)""").findAll(line).toList()
         if (linkedImgs.isNotEmpty()) {
             val rest = Regex("""\[!\[[^]]*]\([^)]+\)]\([^)]+\)""").replace(line, "").trim()
-            val items = linkedImgs.map { it.groupValues[1] to it.groupValues[2] }
+            val items = linkedImgs.map {
+                it.groupValues[1] to decodeEntities(it.groupValues[2].trim())
+            }
             flush()
             val allBadge = items.all { isBadgeUrl(it.second) }
             if (items.size > 1 || allBadge) out += MdBlock.BadgeRow(items)
@@ -135,7 +203,10 @@ fun parseMarkdown(src: String): List<MdBlock> {
         val mdImgs = Regex("""!\[([^]]*)]\(([^)]+)\)""").findAll(line).toList()
         if (mdImgs.isNotEmpty()) {
             flush()
-            val items = mdImgs.map { it.groupValues[1] to it.groupValues[2] }
+            val items = mdImgs.map {
+                it.groupValues[1] to decodeEntities(
+                    it.groupValues[2].trim().substringBefore(" \"").substringBefore(" '"))
+            }
             val allBadge = items.all { isBadgeUrl(it.second) }
             if (items.size > 1 || allBadge) out += MdBlock.BadgeRow(items)
             else out += MdBlock.Image(items[0].first, items[0].second, false)

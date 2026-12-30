@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
@@ -46,17 +47,26 @@ fun M3ETheme(
     val shapes = if (expressive) M3EExpressiveShapes else M3EShapes
     val typography = if (expressive) M3EExpressiveTypography else M3ETypography
     val base = LocalDensity.current
-    val scaled = Density(density = base.density * scale, fontScale = base.fontScale * scale)
+    // 这些对象用 remember 稳定住：否则任何一次无关的重组都会产生新的 Density /
+    // DiffStyle / ColorScheme 实例，触发整棵内容树无效重组 —— 主题切换与滑动时的卡顿源。
+    val scaled = remember(base.density, base.fontScale, scale) {
+        Density(density = base.density * scale, fontScale = base.fontScale * scale)
+    }
+    val syntaxPalette = remember(syntax, light) {
+        if (light) syntax.palette.forLight() else syntax.palette
+    }
+    val diffNow = remember(diffStyle, light) { diffStyle.copy(light = light) }
+    val colorScheme = remember(colors, light) { mapToMaterialColorScheme(colors, light) }
 
     CompositionLocalProvider(
         LocalM3EColors provides colors,
         LocalM3EShapes provides shapes,
         LocalM3EIconFont provides iconFont,
-        LocalSyntaxPalette provides (if (light) syntax.palette.forLight() else syntax.palette),
-        LocalDiffStyle provides diffStyle.copy(light = light),
+        LocalSyntaxPalette provides syntaxPalette,
+        LocalDiffStyle provides diffNow,
         LocalDensity provides scaled
     ) {
-        MaterialTheme(colorScheme = mapToMaterialColorScheme(colors, light), shapes = shapes, typography = typography) {
+        MaterialTheme(colorScheme = colorScheme, shapes = shapes, typography = typography) {
             Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 if (backgroundImage != null) {
                     AsyncImage(

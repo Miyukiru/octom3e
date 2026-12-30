@@ -54,6 +54,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.6.0")
     implementation("io.coil-kt:coil-svg:2.6.0") // README 徽章多为 SVG
+    implementation("io.coil-kt:coil-gif:2.6.0") // README 动图（GIF / 动画 WebP）
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

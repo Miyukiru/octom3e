@@ -47,9 +47,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
 import coil.imageLoader
 import coil.request.ImageRequest
+import io.github.miyukiru.octonya.ui.components.M3EIcon
+import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.theme.LocalSyntaxPalette
 import io.github.miyukiru.octonya.theme.full
 import io.github.miyukiru.octonya.util.CodeFont
@@ -66,16 +70,31 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
     val fg = MaterialTheme.colorScheme.onSurface
     val accent = MaterialTheme.colorScheme.primary
     val codeBg = MaterialTheme.colorScheme.surfaceContainer
-    val inline: @Composable (String) -> Unit = { text ->
-        Text(buildAnnotatedString { inlineSpan(text, fg, accent, codeBg) },
-            style = MaterialTheme.typography.bodyMedium, color = fg)
-    }
-
     var viewer by remember { mutableStateOf<String?>(null) }
 
     // 长按/拖选即可复制 README 正文文字
     androidx.compose.foundation.text.selection.SelectionContainer {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MarkdownBlocks(blocks, imageBase, fg, accent, codeBg, palette) { viewer = it }
+    }
+    }
+    viewer?.let { FullImageViewer(it) { viewer = null } }
+}
+
+/** 块渲染抽成独立可递归 Composable，供 <details> 折叠块内部复用。 */
+@Composable
+private fun MarkdownBlocks(
+    blocks: List<MdBlock>, imageBase: String,
+    fg: androidx.compose.ui.graphics.Color, accent: androidx.compose.ui.graphics.Color,
+    codeBg: androidx.compose.ui.graphics.Color,
+    palette: io.github.miyukiru.octonya.theme.SyntaxPalette,
+    onImage: (String) -> Unit
+) {
+    val inline: @Composable (String) -> Unit = { text ->
+        Text(buildAnnotatedString { inlineSpan(text, fg, accent, codeBg) },
+            style = MaterialTheme.typography.bodyMedium, color = fg)
+    }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         blocks.forEach { block ->
             when (block) {
                 is MdBlock.Heading -> {
@@ -109,11 +128,52 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
                     badge = block.badge, onClick = { viewer = resolveImageUrl(block.url, imageBase) })
                 is MdBlock.BadgeRow -> BadgeRow(block, imageBase) { u -> viewer = u }
                 is MdBlock.Table -> MdTable(block)
+                is MdBlock.Details -> DetailsBlock(block.summary, block.body,
+                    imageBase, fg, accent, codeBg, palette, onImage)
             }
         }
     }
+}
+
+/** README 图片统一 ImageLoader：支持 SVG 徽章、GIF / 动画 WebP / APNG 等动图。 */
+@Composable
+private fun rememberMarkdownImageLoader() = remember(LocalContext.current) {
+    val ctx = LocalContext.current
+    ctx.imageLoader.newBuilder().components {
+        add(SvgDecoder.Factory())
+        if (android.os.Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory())
+        else add(coil.decode.GifDecoder.Factory())
+    }.build()
+}
+
+/** <details> 折叠块：矢量展开/收起图标 + 内部 Markdown 递归渲染。 */
+@Composable
+private fun DetailsBlock(
+    summary: String, body: List<MdBlock>, imageBase: String,
+    fg: androidx.compose.ui.graphics.Color, accent: androidx.compose.ui.graphics.Color,
+    codeBg: androidx.compose.ui.graphics.Color,
+    palette: io.github.miyukiru.octonya.theme.SyntaxPalette,
+    onImage: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Surface(shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically) {
+                M3EIcon(if (expanded) M3EIconGlyph.EXPAND_LESS else M3EIconGlyph.EXPAND_MORE,
+                    size = M3EIconSize.LABEL, tint = accent)
+                Spacer(Modifier.width(8.dp))
+                Text(summary, style = MaterialTheme.typography.labelLarge,
+                    color = accent, modifier = Modifier.weight(1f))
+            }
+            if (expanded) {
+                Spacer(Modifier.height(10.dp))
+                MarkdownBlocks(body, imageBase, fg, accent, codeBg, palette, onImage)
+            }
+        }
     }
-    viewer?.let { FullImageViewer(it) { viewer = null } }
 }
 
 /** 点击图片后的全屏查看：双指缩放 + 拖动，矢量关闭按钮，不挤压原 README 布局。 */
@@ -131,10 +191,10 @@ private fun FullImageViewer(url: String, onClose: () -> Unit) {
                     ox += pan.x; oy += pan.y
                 }
             }) {
-            AsyncImage(model = ImageRequest.Builder(LocalContext.current).data(url)
-                .crossfade(true).build(),
-                imageLoader = LocalContext.current.imageLoader.newBuilder()
-                    .components { add(SvgDecoder.Factory()) }.build(),
+            val loader = rememberMarkdownImageLoader()
+            AsyncImage(model = remember(url) {
+                ImageRequest.Builder(LocalContext.current).data(url).crossfade(true).build() },
+                imageLoader = loader,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
@@ -162,11 +222,9 @@ private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
     // 徽章恢复成以前的 20dp 扁条：SVG 徽章的 intrinsic size 常被解码成 1:1，
     // 若按 FillWidth 铺满会放大成巨大方块压住正文；故固定高度 + 按比例宽度。
     val ctx = LocalContext.current
-    val loader = remember {
-        ctx.imageLoader.newBuilder().components { add(SvgDecoder.Factory()) }.build()
-    }
+    val loader = rememberMarkdownImageLoader()
     AsyncImage(
-        model = ImageRequest.Builder(ctx).data(url).crossfade(true).build(),
+        model = remember(url) { ImageRequest.Builder(ctx).data(url).crossfade(true).build() },
         imageLoader = loader,
         contentDescription = alt,
         contentScale = if (badge) androidx.compose.ui.layout.ContentScale.FillHeight

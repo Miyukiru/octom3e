@@ -137,7 +137,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                     }
                     CapsuleScaleSlider(
                         value = localScale,
-                        range = 0.8f..1.3f,
+                        range = SCALE_RANGE,
                         onValueChange = { localScale = it },
                         onCommit = { vm.setScale(localScale) },
                         modifier = Modifier.padding(top = 8.dp))
@@ -347,6 +347,8 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         Switch(checked = checked, onCheckedChange = onChange)
     }
 }
+
+private val SCALE_RANGE = 0.8f..1.3f
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

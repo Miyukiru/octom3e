@@ -222,3 +222,11 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **README 语言切换**：扫描仓库根目录文件（contents API）挑出 `README.zh-CN.md` / `README_en.md` / `README-ja.md` 等多语言文档，只有在仓库里确实存在多份时才显示入口；chip 组带 LANGUAGE 矢量图标，标签自动映射成「简体中文 / English / 日本語…」，切换时按路径读取并 base64 解码，相对图片仍按默认分支补全。
 - **代码块复制按钮**：每个代码块右上角新增 CONTENT_COPY 矢量图标按钮，点击把整块原文写入剪贴板，短时切换成 CHECK 对勾；原来的长按拖选复制能力保留。
 - 修掉上次云端构建失败：DiffTables.kt 缺 `widthIn` 导入。
+
+### README 渲染修复与滑动性能
+
+- **HTML 标签不再露源码**：`stripHtml` 覆盖 details/summary/sub/sup/table/tr/td/th/thead、figure/picture/source、small/kbd/mark 等 80+ 常见标签，`<br>` 转空格；HTML 实体（`&amp;` `&#39;` `&#x1F600;` 等）统一解码，截图里那些 `</td> </tr> <td valign="top">` 尾巴消失。
+- **`<details><summary>` 折叠块**：解析成可展开的分组卡片，EXPAND_MORE/LESS 矢量图标，内部 Markdown 递归渲染（代码块、表格、图片照样生效）。
+- **动图与图片**：接入 coil-gif + ImageDecoderDecoder（API 28+），GIF / 动画 WebP / APNG 可播放，与 SVG 徽章共存；跨行 `<img>` 先压成单行再抽 src，支持无引号 src 与 `<source srcset>`，剥离 Markdown 图片 title 与 URL 里的实体编码。
+- **滑动卡顿根因**：`CapsuleScaleSlider` 的 `pointerInput` 之前拿 `range` 对象当 key，调用方每帧重组都会新建一个 `0.8f..1.3f`，手势协程被反复取消重启。改成固定 key + `rememberUpdatedState` 承载 range/回调，拖动不再断触。
+- **主题切换卡顿根因**：ThemeProvider 每次重组都新建 `Density` / `DiffStyle` / `ColorScheme` 实例，导致整棵树无效重组；全部用 `remember` 按依赖稳定住，图片 `ImageRequest` 也按 url 缓存，切主题不再重复发起图片请求。

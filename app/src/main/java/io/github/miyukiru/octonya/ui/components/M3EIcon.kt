@@ -29,7 +29,8 @@ enum class M3EIconGlyph {
     DOWNLOAD, SHARE, UPLOAD, DELETE, ATTACH_FILE, CHECK, ARROW_FORWARD, EDIT, DESCRIPTION,
     IMAGE, TUNE, GRID_VIEW, TERMINAL, EXIT_TO_APP, BOOKMARK, DONE, ADD, LOCK,
     // 文件树按扩展名区分的矢量图标
-    FONT_FILE, TEXT_FILE, MARKDOWN_FILE, PDF_FILE, AUDIO_FILE, VIDEO_FILE, DATA_FILE
+    FONT_FILE, TEXT_FILE, MARKDOWN_FILE, PDF_FILE, AUDIO_FILE, VIDEO_FILE, DATA_FILE,
+    EXPAND_MORE, EXPAND_LESS
 }
 
 private fun M3EIconGlyph.vector(): ImageVector = when (this) {
@@ -91,6 +92,8 @@ private fun M3EIconGlyph.vector(): ImageVector = when (this) {
     M3EIconGlyph.AUDIO_FILE -> Icons.Rounded.AudioFile
     M3EIconGlyph.VIDEO_FILE -> Icons.Rounded.VideoFile
     M3EIconGlyph.DATA_FILE -> Icons.Rounded.DataObject
+    M3EIconGlyph.EXPAND_MORE -> Icons.Rounded.ExpandMore
+    M3EIconGlyph.EXPAND_LESS -> Icons.Rounded.ExpandLess
 }
 
 enum class M3EIconSize(val dp: Dp) { INLINE(16.dp), LABEL(20.dp), NAV(24.dp), HERO(32.dp) }
