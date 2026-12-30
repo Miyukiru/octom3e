@@ -211,6 +211,7 @@ private fun rememberMarkdownImageLoader(): coil.ImageLoader {
 }
 
 /** <details> 折叠块：矢量展开/收起图标 + 内部 Markdown 递归渲染。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DetailsBlock(
     summary: String, body: List<MdBlock>, imageBase: String,
