@@ -60,6 +60,7 @@ fun ForksScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back: 
                         else -> repo.updatedAt.take(10)
                     },
                     glyph = M3EIconGlyph.CALL_MERGE,
+                    avatar = repo.owner.avatarUrl.takeIf { it.isNotBlank() },
                     trailing = "★ ${repo.stars}",
                     onClick = { vm.openRepo(repo); nav("repo") })
             }

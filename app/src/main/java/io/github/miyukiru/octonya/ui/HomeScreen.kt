@@ -111,7 +111,8 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                     title = repo.name,
                     subtitle = repo.description?.takeIf { it.isNotBlank() } ?: repo.fullName,
                     glyph = M3EIconGlyph.FOLDER,
-                    trailing = (if (repo.private) "私密" else "公开") + " · ★ ${repo.stars}",
+                    badge = if (repo.private) "私密" else "公开",
+                    trailing = "★ ${repo.stars}",
                     onClick = { vm.openRepo(repo); nav("repo") },
                     onLongClick = { pressed = repo })
             }

@@ -60,6 +60,7 @@ import io.github.miyukiru.octonya.theme.full
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import coil.compose.AsyncImage
 
 /** 细描边色，所有新组件共用。 */
 val Hairline: Color
@@ -145,6 +146,10 @@ fun ShellListRow(
     subtitle: String? = null,
     glyph: M3EIconGlyph? = null,
     trailing: String? = null,
+    /** 标题前的小状态标签，如「公开」「私密」。 */
+    badge: String? = null,
+    /** 圆形用户头像；给定时替代左侧方块矢量图标。 */
+    avatar: String? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null
 ) {
@@ -158,19 +163,40 @@ fun ShellListRow(
         })
         .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        if (glyph != null) {
-            Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center) {
-                M3EIcon(glyph, size = M3EIconSize.LABEL,
-                    tint = MaterialTheme.colorScheme.primary)
+        when {
+            !avatar.isNullOrBlank() -> {
+                AsyncImage(model = avatar, contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.size(36.dp).clip(CircleShape))
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            glyph != null -> {
+                Box(Modifier.size(36.dp).clip(MaterialTheme.shapes.small)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
+                    contentAlignment = Alignment.Center) {
+                    M3EIcon(glyph, size = M3EIconSize.LABEL,
+                        tint = MaterialTheme.colorScheme.primary)
+                }
+                Spacer(Modifier.width(12.dp))
+            }
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.W600, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = MaterialTheme.colorScheme.onSurface)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (badge != null) {
+                    Surface(shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)) {
+                        Text(badge, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+                    }
+                    Spacer(Modifier.width(6.dp))
+                }
+                Text(title, style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.W600, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f, fill = false))
+            }
             subtitle?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

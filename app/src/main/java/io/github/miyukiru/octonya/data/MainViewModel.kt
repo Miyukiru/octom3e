@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import io.github.miyukiru.octonya.debug.DebugLog
+import io.github.miyukiru.octonya.util.isImagePath
+import io.github.miyukiru.octonya.util.isFontPath
 import io.github.miyukiru.octonya.util.subjectHtmlUrl
 import kotlinx.coroutines.launch
 
@@ -26,6 +28,8 @@ data class UiState(
     val readmePath: String = "", val tree: List<TreeItem> = emptyList(),
     val treePath: String = "",
     val fileContent: String? = null, val filePath: String = "", val fileDownloadUrl: String? = null,
+    /** text / image / font：图片与字体不走 IDE 文本编辑器。 */
+    val filePreviewKind: String = "text",
     val diffFiles: List<DiffFile> = emptyList(), val diffTitle: String = "",
     val deviceCode: DeviceCode? = null, val devicePending: Boolean = false,
     val showAbout: Boolean = false, val profileEditing: Boolean = false,
@@ -518,8 +522,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openFile(path: String) {
         val repo = _ui.value.selectedRepo ?: return
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
-        _ui.update { it.copy(filePath = path, fileContent = null,
+        val kind = when {
+            isImagePath(path) -> "image"
+            isFontPath(path) -> "font"
+            else -> "text"
+        }
+        _ui.update { it.copy(filePath = path, fileContent = null, filePreviewKind = kind,
             fileDownloadUrl = "https://raw.githubusercontent.com/$o/${repo.name}/${repo.defaultBranch}/$path") }
+        // assets 目录下的图片、fonts 目录下的字体直接走原生预览，不再把 base64 解码成乱码文本
+        if (kind != "text") return
         viewModelScope.launch {
             val txt = api.file(o, repo.name, path, repo.defaultBranch)
             _ui.update { it.copy(fileContent = txt ?: "（二进制或无法解码的文件）") }

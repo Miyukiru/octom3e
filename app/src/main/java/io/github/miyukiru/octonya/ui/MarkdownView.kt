@@ -3,7 +3,10 @@
 package io.github.miyukiru.octonya.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +31,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +51,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import coil.compose.AsyncImage
+import kotlinx.coroutines.launch
 import coil.decode.ImageDecoderDecoder
 import coil.decode.SvgDecoder
 import coil.imageLoader
@@ -61,8 +68,11 @@ import io.github.miyukiru.octonya.util.MdBlock
 import io.github.miyukiru.octonya.util.highlightCode
 import io.github.miyukiru.octonya.util.inlineSpan
 import io.github.miyukiru.octonya.util.parseMarkdown
+import io.github.miyukiru.octonya.util.resolveReadmeImageUrl
+import io.github.miyukiru.octonya.util.saveImageToGallery
 
 /** README / Release 说明：按 Markdown 块分别排版，代码块独立铺底 + 等宽高亮。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String = "") {
     val blocks = remember(src) { parseMarkdown(src) }
@@ -71,25 +81,73 @@ fun MarkdownView(src: String, modifier: Modifier = Modifier, imageBase: String =
     val accent = MaterialTheme.colorScheme.primary
     val codeBg = MaterialTheme.colorScheme.surfaceContainer
     var viewer by remember { mutableStateOf<String?>(null) }
+    // 目录跳转：每个标题一个 bringIntoView 请求器，驱动外层 LazyColumn / 滚动容器定位
+    val headings = remember(blocks) { blocks.filterIsInstance<MdBlock.Heading>() }
+    val requesters = remember(blocks) { headings.map { BringIntoViewRequester() } }
+    val scope = rememberCoroutineScope()
 
     // 长按/拖选即可复制 README 正文文字
     androidx.compose.foundation.text.selection.SelectionContainer {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        MarkdownBlocks(blocks, imageBase, fg, accent, codeBg, palette) { viewer = it }
+        if (headings.size >= 2) {
+            TocBlock(headings) { i -> scope.launch { requesters[i].bringIntoView() } }
+        }
+        MarkdownBlocks(blocks, imageBase, fg, accent, codeBg, palette, requesters) { viewer = it }
     }
     }
     viewer?.let { FullImageViewer(it) { viewer = null } }
 }
 
+/** README 目录：一个分组框内可点行，点标题滚到正文对应位置。 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun TocBlock(headings: List<MdBlock.Heading>, onJump: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(true) }
+    Surface(shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.5f),
+        modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Row(Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically) {
+                M3EIcon(if (expanded) M3EIconGlyph.EXPAND_LESS else M3EIconGlyph.EXPAND_MORE,
+                    size = M3EIconSize.LABEL, tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(8.dp))
+                Text("目录", style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.weight(1f))
+            }
+            if (expanded) {
+                Spacer(Modifier.height(8.dp))
+                headings.forEachIndexed { i, h ->
+                    Row(Modifier.fillMaxWidth().clickable { onJump(i) }
+                        .padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Spacer(Modifier.width(((h.level - 1).coerceIn(0, 3) * 10).dp))
+                        Text("•", color = MaterialTheme.colorScheme.primary,
+                            style = MaterialTheme.typography.labelMedium)
+                        Spacer(Modifier.width(6.dp))
+                        Text(h.text, style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
+                            maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** 块渲染抽成独立可递归 Composable，供 <details> 折叠块内部复用。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MarkdownBlocks(
     blocks: List<MdBlock>, imageBase: String,
     fg: androidx.compose.ui.graphics.Color, accent: androidx.compose.ui.graphics.Color,
     codeBg: androidx.compose.ui.graphics.Color,
     palette: io.github.miyukiru.octonya.theme.SyntaxPalette,
+    requesters: List<BringIntoViewRequester> = emptyList(),
     onImage: (String) -> Unit
 ) {
+    // 普通局部计数：每次重组从 0 开始，绝不能用 remember state（会触发无限重组）
+    var headingIndex = 0
     val inline: @Composable (String) -> Unit = { text ->
         Text(buildAnnotatedString { inlineSpan(text, fg, accent, codeBg) },
             style = MaterialTheme.typography.bodyMedium, color = fg)
@@ -104,7 +162,11 @@ private fun MarkdownBlocks(
                         3 -> MaterialTheme.typography.titleMedium
                         else -> MaterialTheme.typography.titleSmall
                     }
-                    Text(block.text, style = style, color = accent)
+                    Text(block.text, style = style, color = accent,
+                        modifier = if (headingIndex < requesters.size)
+                            Modifier.bringIntoViewRequester(requesters[headingIndex])
+                        else Modifier)
+                    headingIndex++
                 }
                 is MdBlock.Paragraph -> inline(block.text)
                 is MdBlock.Code -> CodeBlock(block.text, block.language, palette, accent)
@@ -172,7 +234,8 @@ private fun DetailsBlock(
             }
             if (expanded) {
                 Spacer(Modifier.height(10.dp))
-                MarkdownBlocks(body, imageBase, fg, accent, codeBg, palette, onImage)
+                MarkdownBlocks(body, imageBase, fg, accent, codeBg, palette,
+                    emptyList(), onImage)
             }
         }
     }
@@ -184,6 +247,17 @@ private fun FullImageViewer(url: String, onClose: () -> Unit) {
     var scale by remember { mutableStateOf(1f) }
     var ox by remember { mutableStateOf(0f) }
     var oy by remember { mutableStateOf(0f) }
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(saved) {
+        if (saved != null) {
+            Toast.makeText(ctx, if (saved == true) "已保存到相册 Pictures/OctoNya"
+                else "保存失败，请检查网络或图片格式", Toast.LENGTH_SHORT).show()
+            kotlinx.coroutines.delay(1800); saved = null
+        }
+    }
     Dialog(onDismissRequest = onClose,
         properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.94f))
@@ -206,17 +280,25 @@ private fun FullImageViewer(url: String, onClose: () -> Unit) {
                 io.github.miyukiru.octonya.ui.components.M3EIconGlyph.CLOSE,
                 onClick = onClose,
                 modifier = Modifier.padding(16.dp).align(Alignment.TopStart))
+            // 保存到本地相册：矢量下载图标，与关闭按钮同一排
+            io.github.miyukiru.octonya.ui.shell.ShellIconButton(
+                if (saved == true) M3EIconGlyph.CHECK else M3EIconGlyph.DOWNLOAD,
+                onClick = {
+                    if (saving) return@ShellIconButton
+                    saving = true
+                    scope.launch {
+                        saved = saveImageToGallery(ctx, url)
+                        saving = false
+                    }
+                },
+                modifier = Modifier.padding(16.dp).align(Alignment.TopEnd))
         }
     }
 }
 
 /** README 里的相对图片路径（./docs/x.png、assets/logo.png）按仓库 raw 根补全。 */
-private fun resolveImageUrl(url: String, base: String): String {
-    val u = url.trim().removePrefix("<").removeSuffix(">")
-    if (u.startsWith("http://") || u.startsWith("https://") || u.startsWith("data:")) return u
-    if (base.isBlank()) return u
-    return base.trimEnd('/') + "/" + u.removePrefix("./").trimStart('/')
-}
+private fun resolveImageUrl(url: String, base: String): String =
+    resolveReadmeImageUrl(url, base)
 
 /** 徽章/远程图片：Coil + SVG 解码，img.shields.io 等 SVG 徽章可直接显示。 */
 @Composable
@@ -226,16 +308,47 @@ private fun RemoteImage(url: String, alt: String, modifier: Modifier = Modifier,
     // 若按 FillWidth 铺满会放大成巨大方块压住正文；故固定高度 + 按比例宽度。
     val ctx = LocalContext.current
     val loader = rememberMarkdownImageLoader()
+    var failed by remember(url) { mutableStateOf(false) }
+    if (failed && !badge) {
+        // 不支持的格式（如 API 30 上的 AVIF）不再留一大片空白，给明确提示与外链入口
+        Surface(shape = MaterialTheme.shapes.small,
+            color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f),
+            modifier = modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                M3EIcon(M3EIconGlyph.IMAGE, size = M3EIconSize.LABEL,
+                    tint = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text("图片无法在此设备解码", style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface)
+                    Text(url.takeLast(48), style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                        maxLines = 1)
+                }
+                io.github.miyukiru.octonya.ui.shell.ShellIconButton(M3EIconGlyph.OPEN_IN_NEW) {
+                    runCatching { ctx.startActivity(android.content.Intent(
+                        android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse(url))) }
+                }
+            }
+        }
+        return
+    }
     AsyncImage(
-        model = remember(url) { ImageRequest.Builder(ctx).data(url).crossfade(true).build() },
+        model = remember(url) { ImageRequest.Builder(ctx).data(url).crossfade(true)
+            .allowHardware(false).build() },
         imageLoader = loader,
         contentDescription = alt,
+        onError = { failed = true },
+        onSuccess = { failed = false },
         contentScale = if (badge) androidx.compose.ui.layout.ContentScale.FillHeight
-            else androidx.compose.ui.layout.ContentScale.FillWidth,
+            else androidx.compose.ui.layout.ContentScale.Fit,
         modifier = modifier.then(if (badge)
             Modifier.height(20.dp).wrapContentWidth()
-        else Modifier.fillMaxWidth().wrapContentHeight()
-            .heightIn(max = 400.dp))
+        // 给正文图片一个最小高度：wrapContentHeight 在部分格式（webp/avif/动图/
+        // 无 intrinsic 尺寸的 SVG）上会把 AsyncImage 测成 0，表现为一大片空白。
+        else Modifier.fillMaxWidth().heightIn(min = 140.dp, max = 400.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier))
 }
 

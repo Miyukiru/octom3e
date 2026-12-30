@@ -37,6 +37,11 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
     val name = state.filePath.substringAfterLast('/').ifBlank { state.filePath }
     val lang = state.filePath.substringAfterLast('.', "").uppercase()
 
+    if (state.filePreviewKind != "text") {
+        AssetPreviewScreen(state, back)
+        return
+    }
+
     if (rendered && isMarkdown) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ShellButton("返回代码预览", { rendered = false }, glyph = M3EIconGlyph.ARROW_BACK)

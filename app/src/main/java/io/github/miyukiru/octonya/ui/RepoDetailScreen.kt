@@ -90,6 +90,13 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                         else MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.size(6.dp))
                     ShellIconButton(M3EIconGlyph.CALL_MERGE) { vm.forkRepo(repo) }
+                    // 复刻仓库的 Issues / 讨论归原仓库：顶栏直接给一个参与讨论入口
+                    state.issuesFromParent?.let { p ->
+                        Spacer(Modifier.size(6.dp))
+                        ShellIconButton(M3EIconGlyph.FORUM) {
+                            vm.openWeb("https://github.com/$p/discussions", "讨论 Discussions")
+                        }
+                    }
                 })
         }
         item {
@@ -169,8 +176,13 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                         if (state.readme == null) {
                             Text("正在加载 README…", style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-                        } else MarkdownView(state.readme,
-                            imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/")
+                        } else {
+                            // 相对图片按 README 所在目录解析（docs/README.md 里的 ./assets/x.png）
+                            val dir = state.readmePath.substringBeforeLast('/', "")
+                                .takeIf { it.isNotBlank() }?.let { "$it/" }.orEmpty()
+                            MarkdownView(state.readme,
+                                imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/$dir")
+                        }
                     }
                 }
             }
@@ -280,10 +292,20 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                             subtitle = "${ForkTerm.of(state.settings.forkTerm).fromParent(parent)} · GitHub 不开放复刻仓库的 Issues 与讨论",
                             glyph = M3EIconGlyph.INFO)
                         ShellGroupDivider()
-                        ShellListRow("讨论 Discussions",
-                            subtitle = "在应用内打开 $parent/discussions，登录后即可参与",
-                            glyph = M3EIconGlyph.LANGUAGE,
+                        ShellListRow("参与讨论 Discussions",
+                            subtitle = "在应用内打开 $parent/discussions，网页登录后即可发帖",
+                            glyph = M3EIconGlyph.FORUM,
                             onClick = { vm.openWeb("https://github.com/$parent/discussions", "讨论 Discussions") })
+                        ShellGroupDivider()
+                        ShellListRow("发起新讨论",
+                            subtitle = "直接打开 $parent/discussions/new",
+                            glyph = M3EIconGlyph.ADD_COMMENT,
+                            onClick = { vm.openWeb("https://github.com/$parent/discussions/new", "发起新讨论") })
+                        ShellGroupDivider()
+                        ShellListRow("新建 Issue",
+                            subtitle = "GitHub 不开放复刻仓库的 Issues，跳转到原仓库提交",
+                            glyph = M3EIconGlyph.EDIT,
+                            onClick = { vm.openWeb("https://github.com/$parent/issues/new", "新建 Issue") })
                         ShellGroupDivider()
                         ShellListRow("打开原仓库", subtitle = parent,
                             glyph = M3EIconGlyph.CALL_MERGE,

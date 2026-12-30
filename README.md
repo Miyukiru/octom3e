@@ -263,3 +263,14 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **高危操作二次验证**：所有选项都不直接执行，先关菜单再弹「二次验证 · xxx」确认弹层，列出目标仓库、风险说明与权限要求（repo / delete_repo）；删除仓库还需手动输入仓库名才解锁「确认删除」，取消与返回键均可随时退出。
 - **接口**：`PATCH /repos/{owner}/{repo}` 改 private 并回填更新后的 Repo 到本地列表/详情；`DELETE /repos/{owner}/{repo}` 成功后移除本地仓库、收藏并刷新主页，HTTP 非 2xx 会提示权限不足。
 - **主页可见性标识**：仓库行右侧显示「公开」或「私密」（保留 star 计数），与长按改可见性后的服务端回填即时一致。
+
+### README 图片、资源预览与目录跳转（版本 1.261230.17 保持不变）
+
+- **正文图片空白 bug**：`RemoteImage` 原来用 `wrapContentHeight()`，在 webp/avif/动图/无 intrinsic 尺寸的 SVG 上会把 AsyncImage 测成 0 高度，表现为大片空白。改为 `heightIn(min=140dp,max=400dp)` + `ContentScale.Fit`；解码失败不再留白，显示「图片无法在此设备解码」+ 矢量外链按钮。
+- **URL 归一化**：抽出 `resolveReadmeImageUrl`，覆盖 `github.com/.../blob|raw/...`、`?raw=true`、`/assets/...` 绝对路径、`./assets/...` 相对路径与 `data:` URI；README 在子目录时基准按 `readmePath` 所在目录补，不再一律用仓库根。
+- **保存到相册**：README 全屏查看器与 assets 图片预览右上矢量按钮，OkHttp 取字节后经 MediaStore 写入 `Pictures/OctoNya`（API 29+ 分区存储无权限，API≤28 声明 maxSdk 28 的写权限）；SVG 转 PNG 落盘，GIF/动画 WebP 保留原始字节不破坏动图。
+- **assets 图片与字体预览**：`openFile` 按扩展名分流到 `AssetPreviewScreen`。图片走全屏缩放预览（双指缩放/拖动/复位），不再把 base64 当文本塞进 IDE 编辑器；`ttf/otf/ttc` 下载到 cache 后用 `Typeface.createFromFile` 渲染四档示例字样，`woff/woff2` 明确提示 Web 字体无法原生渲染并给下载入口。
+- **复刻列表头像**：`ShellListRow` 新增 `avatar`，复刻列表优先显示圆形用户头像，缺失时回落矢量图标。
+- **README 目录跳转**：自动收集标题生成「目录」分组框，每个标题绑定 `BringIntoViewRequester`，点击由外层滚动容器平滑定位，不再需要手动翻找。
+- **主页可见性前置**：`ShellListRow` 新增 `badge`，「公开 / 私密」以标题前小胶囊常驻显示，无需长按；尾部只保留 star 计数，避免信息堆叠。
+- **复刻项目讨论与 Issues**：详情页顶栏新增矢量讨论入口，Issues 页补「参与讨论 / 发起新讨论 / 新建 Issue」直达原仓库网页会话（GitHub 对 fork 仓库默认关闭 Issues，API 返回 410，这是平台限制而非应用缺失）。
