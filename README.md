@@ -230,3 +230,9 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **动图与图片**：接入 coil-gif + ImageDecoderDecoder（API 28+），GIF / 动画 WebP / APNG 可播放，与 SVG 徽章共存；跨行 `<img>` 先压成单行再抽 src，支持无引号 src 与 `<source srcset>`，剥离 Markdown 图片 title 与 URL 里的实体编码。
 - **滑动卡顿根因**：`CapsuleScaleSlider` 的 `pointerInput` 之前拿 `range` 对象当 key，调用方每帧重组都会新建一个 `0.8f..1.3f`，手势协程被反复取消重启。改成固定 key + `rememberUpdatedState` 承载 range/回调，拖动不再断触。
 - **主题切换卡顿根因**：ThemeProvider 每次重组都新建 `Density` / `DiffStyle` / `ColorScheme` 实例，导致整棵树无效重组；全部用 `remember` 按依赖稳定住，图片 `ImageRequest` 也按 url 缓存，切主题不再重复发起图片请求。
+
+### Star 收藏刷新与多端同步修复
+
+- **只增不减的 ID 集合**：`loadStarred()` 旧实现把服务端结果并进 `starredIds`，取消收藏后 ID 永久残留；`checkStarred` 又只在「不在集合里」时才查，导致详情页 star 图标再也无法核对服务端真实状态。现在以 `/user/starred` 返回为权威集合替换，并用 `pendingStars` 保留正在请求中的乐观项避免图标闪回。
+- **点 Star 后不完整刷新**：`toggleStar()` 成功后现在会拉一次权威列表，补齐 `starred_at` 收藏时间、按时间重排、纠正 repo 字段不一致；失败仍回滚并提示。
+- **双向核对**：打开任意仓库无条件 `checkStarred`，服务端说没 star 就从集合中移除，能纠正本地陈旧状态；主页「刷新」按钮现在同时 `loadHome()` + `loadStarred()`，网页端/其它设备的 star 变更也能同步过来；切换账号清空收藏时间并重新同步。

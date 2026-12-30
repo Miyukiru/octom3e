@@ -46,6 +46,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val ui: StateFlow<UiState> = _ui.asStateFlow()
     private var lastToken: String? = null
     private var deviceJob: Job? = null
+    /** 正在请求服务端的 star 变更：权威同步时要保留这些乐观项，避免图标闪回。 */
+    private val pendingStars = mutableSetOf<String>()
 
     init {
         DebugLog.d("MainViewModel.init")
@@ -87,11 +89,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             starredRepos = emptyList(), starredIds = emptySet(), selectedRepo = null,
             repoTab = 0, readme = null, readmeVariants = emptyList(), readmePath = "",
             tree = emptyList()) }
+        pendingStars.clear()
+        _ui.update { it.copy(starredTimes = emptyMap(), forkList = emptyList()) }
+        // settings flow 检测到 token 变化会自动 loadHome(); loadStarred()，这里不重复请求
         store.switchAccount(id)
     }
     fun removeAccount(id: String) = viewModelScope.launch { store.removeAccount(id) }
     fun logout() = viewModelScope.launch {
         store.deactivate()
+        pendingStars.clear()
         _ui.update { UiState(settings = it.settings.copy(token = null,
             activeAccountId = null, aboutShown = true)) }
     }
@@ -146,7 +152,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun showAbout() = _ui.update { it.copy(showAbout = true) }
 
     // ---- 主页 ----
-    fun refresh() = loadHome()
+    fun refresh() { loadHome(); loadStarred() }
     private fun loadHome() {
         viewModelScope.launch {
             _ui.update { it.copy(loading = true) }
@@ -213,9 +219,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val times = valid.mapNotNull { e ->
                 e.starredAt?.takeIf { it.length >= 10 }?.let { e.repo.fullName.lowercase() to it.take(10) }
             }.toMap()
+            // 以服务端返回为权威集合（旧实现只做并集，取消收藏后 ID 永久残留，
+            // 详情页 star 状态再也不会被重新核对 —— 这就是「不同步」的根因）。
+            val authoritative = repos.map { r -> r.fullName.lowercase() }.toSet()
             _ui.update { it.copy(starLoading = false, starredRepos = repos,
                 starredTimes = times,
-                starredIds = it.starredIds + repos.map { r -> r.fullName.lowercase() }) }
+                starredIds = authoritative + pendingStars) }
         }.onFailure { _ui.update { it.copy(starLoading = false) }; err(it) }
     }
 
@@ -240,6 +249,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleStar(repo: Repo) {
         val key = repo.fullName.lowercase()
         val was = key in _ui.value.starredIds
+        pendingStars += key
         _ui.update { st ->
             st.copy(starredIds = if (was) st.starredIds - key else st.starredIds + key,
                 starredRepos = if (was) st.starredRepos.filterNot { it.fullName.equals(repo.fullName, true) }
@@ -248,7 +258,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
             runCatching { if (was) api.unstar(o, repo.name) else api.star(o, repo.name) }
+                .onSuccess {
+                    pendingStars -= key
+                    // 服务端成功后拉一次权威列表：补齐收藏时间、按收藏时间重排、
+                    // 同时纠正其它端（网页/其它设备）改动造成的不一致。
+                    loadStarred()
+                }
                 .onFailure {
+                    pendingStars -= key
                     _ui.update { st ->
                         st.copy(starredIds = if (was) st.starredIds + key else st.starredIds - key,
                             starredRepos = if (was) listOf(repo) + st.starredRepos
@@ -259,11 +276,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** 打开他人仓库时补查一次收藏状态。 */
+    /** 打开任意仓库时核对服务端收藏状态，双向写回（能纠正本地残留的陈旧 ID）。 */
     private fun checkStarred(repo: Repo) = viewModelScope.launch {
+        val key = repo.fullName.lowercase()
+        if (key in pendingStars) return@launch
         val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
-        if (api.isStarred(o, repo.name)) _ui.update {
-            it.copy(starredIds = it.starredIds + repo.fullName.lowercase()) }
+        val yes = api.isStarred(o, repo.name)
+        _ui.update { it.copy(starredIds = if (yes) it.starredIds + key else it.starredIds - key) }
     }
 
     // ---- 搜索 / 通知 ----
@@ -346,7 +365,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             readme = null, issues = emptyList(), pulls = emptyList(), commits = emptyList(),
             releases = emptyList(), tree = emptyList(), fileContent = null, diffFiles = emptyList(),
             readmeVariants = emptyList(), readmePath = "") }
-        if (repo.fullName.lowercase() !in _ui.value.starredIds) checkStarred(repo)
+        checkStarred(repo)
         // 每个请求独立 launch、谁先回来谁先更新：README 不再被最慢的接口拖住
         viewModelScope.launch {
             val v = api.readme(o, r)
