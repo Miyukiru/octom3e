@@ -35,6 +35,7 @@ fun M3ETheme(
     scale: Float = 1f,
     backgroundImage: String? = null,
     light: Boolean = false,
+    diffStyle: DiffStyle = DiffStyle(),
     content: @Composable () -> Unit
 ) {
     // 主题切换绝不能替换 content 树：AnimatedContent/Crossfade 会让内部 LazyColumn
@@ -52,6 +53,7 @@ fun M3ETheme(
         LocalM3EShapes provides shapes,
         LocalM3EIconFont provides iconFont,
         LocalSyntaxPalette provides (if (light) syntax.palette.forLight() else syntax.palette),
+        LocalDiffStyle provides diffStyle.copy(light = light),
         LocalDensity provides scaled
     ) {
         MaterialTheme(colorScheme = mapToMaterialColorScheme(colors, light), shapes = shapes, typography = typography) {

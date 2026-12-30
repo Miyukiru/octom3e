@@ -4,6 +4,13 @@ package io.github.miyukiru.octonya.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import io.github.miyukiru.octonya.theme.DiffHunkColor
+import io.github.miyukiru.octonya.theme.DiffHunkStyle
+import io.github.miyukiru.octonya.theme.DiffInlineStyle
+import io.github.miyukiru.octonya.theme.DiffStyle
+import io.github.miyukiru.octonya.theme.DiffThemePreset
+import io.github.miyukiru.octonya.ui.shell.DiffPreviewPanel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -115,7 +122,7 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                     }
                 }
                 ShellGroupDivider()
-                ToggleRow("浅色模式", s.lightMode, vm::setLightMode)
+                AppearanceModeRow(s.themeMode, vm::setThemeMode)
                 ShellGroupDivider()
                 ToggleRow("More Expressive", s.expressive, vm::setExpressive)
                 ShellGroupDivider()
@@ -177,6 +184,43 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                         ShellButton("保存前缀", { vm.setMirrorCustom(mirrorCustom) },
                             glyph = M3EIconGlyph.CHECK)
                     }
+                }
+            }
+        }
+
+        item { ShellSectionLabel("差异对比视图", trailing = "可切换样式") }
+        item {
+            ShellGroup {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("视图主题（含原版 Classic）", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(listOf("classic" to "Classic（原版）") +
+                        DiffThemePreset.all.map { it.id to it.label },
+                        s.diffThemeId, vm::setDiffTheme, M3EIconGlyph.CODE)
+                    DiffPreviewPanel(
+                        DiffStyle(
+                            themeId = if (s.diffThemeId == "classic") "default" else s.diffThemeId,
+                            hunkStyle = DiffHunkStyle.of(s.diffHunkStyle),
+                            inlineStyle = DiffInlineStyle.of(s.diffInlineStyle),
+                            hunkColor = DiffHunkColor.of(s.diffHunkColor),
+                            light = s.themeMode == "light" ||
+                                (s.themeMode == "system" && !isSystemInDarkTheme())),
+                        Modifier.padding(top = 4.dp))
+                }
+                ShellGroupDivider()
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Hunk 头样式", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(DiffHunkStyle.entries.map { it.id to it.label },
+                        s.diffHunkStyle, vm::setDiffHunkStyle, M3EIconGlyph.BOOKMARK)
+                    Text("行内字符差异", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(DiffInlineStyle.entries.map { it.id to it.label },
+                        s.diffInlineStyle, vm::setDiffInlineStyle, M3EIconGlyph.EDIT)
+                    Text("@@ 标记颜色", style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                    Chips(DiffHunkColor.entries.map { it.id to it.label },
+                        s.diffHunkColor, vm::setDiffHunkColor, M3EIconGlyph.PALETTE)
                 }
             }
         }
@@ -371,5 +415,41 @@ private fun AddAccountRow(onClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
         }
         ShellIconButton(M3EIconGlyph.ARROW_FORWARD, onClick = onClick)
+    }
+}
+
+
+/** 外观模式：跟随系统 / 浅色 / 深色，三格矢量分段，与全应用分组框风格一致。 */
+@Composable
+private fun AppearanceModeRow(current: String, onChange: (String) -> Unit) {
+    val opts = listOf(
+        Triple("system", "跟随系统", M3EIconGlyph.SETTINGS),
+        Triple("light", "浅色", M3EIconGlyph.LIGHT_MODE),
+        Triple("dark", "深色", M3EIconGlyph.DARK_MODE))
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Text("外观模式", style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface)
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth().height(40.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            opts.forEach { (id, label, glyph) ->
+                val on = current == id
+                Surface(onClick = { onChange(id) }, modifier = Modifier.weight(1f).height(40.dp),
+                    shape = MaterialTheme.shapes.small,
+                    color = if (on) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                    else Color.Transparent) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center) {
+                        M3EIcon(glyph, size = M3EIconSize.INLINE,
+                            tint = if (on) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        Spacer(Modifier.width(6.dp))
+                        Text(label, style = MaterialTheme.typography.labelMedium,
+                            color = if (on) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f))
+                    }
+                }
+            }
+        }
     }
 }

@@ -26,7 +26,7 @@ data class Account(val id: String = "", val login: String = "", val token: Strin
 
 data class AppSettings(
     val token: String? = null,
-    val themeId: String = "catppuccin",
+    val themeId: String = "default",
     val customPrimary: String = "#cba6f7", val customBackground: String = "#1e1e2e",
     val customSurface: String = "#181825", val customAccent: String = "#94e2d5",
     val backgroundImage: String? = null,
@@ -38,7 +38,12 @@ data class AppSettings(
     val deviceClientId: String = "",
     val aboutShown: Boolean = false,
     val lightMode: Boolean = false,
-    val accounts: List<Account> = emptyList(), val activeAccountId: String? = null
+    // system / light / dark；默认跟随系统深浅
+    val themeMode: String = "system",
+    val accounts: List<Account> = emptyList(), val activeAccountId: String? = null,
+    // 差异视图：HTML 参考主题 + 三个可切换样式；"classic" 为原来的语法色板方案
+    val diffThemeId: String = "default", val diffHunkStyle: String = "pill",
+    val diffInlineStyle: String = "bg", val diffHunkColor: String = "semantic"
 )
 
 class SettingsStore(private val context: Context) {
@@ -59,8 +64,13 @@ class SettingsStore(private val context: Context) {
         private val CLIENT_ID = stringPreferencesKey("device_client_id")
         private val ABOUT_SHOWN = booleanPreferencesKey("about_shown")
         private val LIGHT_MODE = booleanPreferencesKey("light_mode")
+        private val THEME_MODE = stringPreferencesKey("theme_mode")
         private val ACCOUNTS = stringPreferencesKey("accounts")
         private val ACTIVE_ACCOUNT = stringPreferencesKey("active_account")
+        private val DIFF_THEME = stringPreferencesKey("diff_theme")
+        private val DIFF_HUNK_STYLE = stringPreferencesKey("diff_hunk_style")
+        private val DIFF_INLINE_STYLE = stringPreferencesKey("diff_inline_style")
+        private val DIFF_HUNK_COLOR = stringPreferencesKey("diff_hunk_color")
         private val gson = Gson()
         private val accountListType = object : TypeToken<List<Account>>() {}.type
 
@@ -87,7 +97,11 @@ class SettingsStore(private val context: Context) {
             iconPreset = p[ICON] ?: 5, mirrorId = p[MIRROR] ?: "direct",
             mirrorCustom = p[MIRROR_CUSTOM] ?: "", deviceClientId = p[CLIENT_ID] ?: "",
             aboutShown = p[ABOUT_SHOWN] ?: false, lightMode = p[LIGHT_MODE] ?: false,
-            accounts = accounts, activeAccountId = p[ACTIVE_ACCOUNT] ?: accounts.firstOrNull()?.id) }
+            themeMode = p[THEME_MODE] ?: if (p.asMap().isEmpty()) "system"
+                else if (p[LIGHT_MODE] == true) "light" else "dark",
+            accounts = accounts, activeAccountId = p[ACTIVE_ACCOUNT] ?: accounts.firstOrNull()?.id,
+            diffThemeId = p[DIFF_THEME] ?: "default", diffHunkStyle = p[DIFF_HUNK_STYLE] ?: "pill",
+            diffInlineStyle = p[DIFF_INLINE_STYLE] ?: "bg", diffHunkColor = p[DIFF_HUNK_COLOR] ?: "semantic") }
 
     private suspend fun edit(block: MutablePreferences.() -> Unit) { context.ds.edit { it.block() } }
 
@@ -127,6 +141,10 @@ class SettingsStore(private val context: Context) {
     }
     /** 退出登录：只清当前令牌与激活态，保留账号列表便于切回。 */
     suspend fun deactivate() = edit { remove(TOKEN); remove(ACTIVE_ACCOUNT) }
+    suspend fun setDiffTheme(v: String) = edit { set(DIFF_THEME, v) }
+    suspend fun setDiffHunkStyle(v: String) = edit { set(DIFF_HUNK_STYLE, v) }
+    suspend fun setDiffInlineStyle(v: String) = edit { set(DIFF_INLINE_STYLE, v) }
+    suspend fun setDiffHunkColor(v: String) = edit { set(DIFF_HUNK_COLOR, v) }
     suspend fun setTheme(v: String) = edit { set(THEME, v) }
     suspend fun setCustom(p: String, b: String, s: String, a: String) =
         edit { set(CP, p); set(CB, b); set(CS, s); set(CA, a) }
@@ -140,6 +158,7 @@ class SettingsStore(private val context: Context) {
     suspend fun setClientId(v: String) = edit { set(CLIENT_ID, v) }
     suspend fun setAboutShown(v: Boolean) = edit { set(ABOUT_SHOWN, v) }
     suspend fun setLightMode(v: Boolean) = edit { set(LIGHT_MODE, v) }
+    suspend fun setThemeMode(v: String) = edit { set(THEME_MODE, v) }
 }
 
 object TokenCache { @Volatile var token: String? = null }

@@ -199,3 +199,12 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **窗口状态保留**：仓库页 tab 提升到 `UiState.repoTab`（`setRepoTab`），从代码预览 / diff / 通知详情返回不再掉回概览；`openRepo` 立即清空上一仓库数据并把 6 个接口拆成独立并发请求，README 谁先回来谁先渲染，不再被最慢接口拖住（切仓库时显示「正在加载 README…」占位）。代码目录「上一级」改为纯矢量图标按钮。
 - **Releases 信息**：发布时间精确到分钟（ISO 中 T 替换为空格），附件行显示 `%.2f MiB`（字节 / 1048576）与时间；zip/tar 源码归档也带日期。
 - **多账号页**：账号行显示 GitHub 已设置的头像（圆形，与主页资料条一致），无头像才回退矢量图标；「添加账号」行改用同一套 16dp 内边距 + 36dp 图标槽，加号不再偏右；老单 token 迁移的账号在 `loadHome` 成功后自动回填头像。
+
+### 差异对比视图（diff-view.html 参考实现）与完整深浅主题
+
+- **默认 diff 视图换成 HTML 参考版**：把 `diff-view.html` 的 13 套主题 × 深/浅共 26 套 CSS 变量（每套 33 个变量）直译成 `DiffPalette`，全部原始色值集中在 `ColorTokens.kt` 的 `DIFF_HTML`，`DiffTheme.kt` 只放类型、枚举与映射逻辑，不扩散 raw hex。
+- **样式可切换、原版保留**：视图主题列表第一项为 `Classic（原版）`，选它时走原来的 `LocalSyntaxPalette` IDE 视图一行不改；其余项走 HTML 风格三列表（Line / ± / Content）。三个开关对应 HTML 的 `data-hunk-style`（胶囊/纯文本）、`data-inline-style`（背景/纯文字下划线）、`data-hunk-color`（专用色/强调色/关键字色），`data-mode` 由应用深浅模式驱动。
+- **真实 patch 上也做行内字符差异**：相邻 −/+ 行按公共前后缀求出差异区间，套用 HTML 的 `.inline-del/.inline-add` 配色；语法高亮复用 `highlightCode`，把 HTML 的 syn-* 八色映射到 `SyntaxPalette`。Hunk 头按 `@@ -a,b +c,d @@` 解析并维护新旧行号，胶囊微染背景跟随 currentColor。
+- **页面内与设置页双入口**：diff 页顶栏 PALETTE 打开样式弹层；设置页「差异对比视图」分组含主题、三档开关和 `DiffPreviewPanel` 实时预览（不另开页面）。
+- **应用主题补齐完整深浅两套**：7 个预设（默认 / Catppuccin / Dracula / Nord / Tokyo Night / GitHub / Monokai Pro / 自定义）每个都有显式 dark 与 light 令牌，`mapToMaterialColorScheme` 从算法派生改为 `lightTokensFor` 精确取对应浅色令牌；新增 DEFAULT 预设取自 HTML 的 `[data-theme="default"]` 深/浅。
+- **默认跟随系统**：新增 `themeMode = system / light / dark`，全新安装默认 `system`（用 `isSystemInDarkTheme()` 决定），老版本数据按原 `lightMode` 平滑迁移不突变；设置页「浅色模式」开关换成三格矢量分段「跟随系统 / 浅色 / 深色」。diff 视图深浅同步跟随。

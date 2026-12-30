@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -36,6 +37,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.miyukiru.octonya.data.MainViewModel
 import io.github.miyukiru.octonya.debug.DebugLog
+import io.github.miyukiru.octonya.theme.DiffStyle
+import io.github.miyukiru.octonya.theme.DiffHunkStyle
+import io.github.miyukiru.octonya.theme.DiffInlineStyle
+import io.github.miyukiru.octonya.theme.DiffHunkColor
 import io.github.miyukiru.octonya.theme.M3ETheme
 import io.github.miyukiru.octonya.theme.SyntaxPreset
 import io.github.miyukiru.octonya.theme.ThemePreset
@@ -98,7 +103,16 @@ fun OctoNyaApp(vm: MainViewModel) {
         custom = customTokens(s.customPrimary, s.customBackground, s.customSurface, s.customAccent),
         syntax = SyntaxPreset.of(s.syntaxId),
         expressive = s.expressive, scale = s.scale, backgroundImage = s.backgroundImage,
-        light = s.lightMode) {
+        light = when (s.themeMode) {
+            "light" -> true
+            "dark" -> false
+            else -> !isSystemInDarkTheme()
+        },
+        diffStyle = DiffStyle(
+            themeId = s.diffThemeId,
+            hunkStyle = DiffHunkStyle.of(s.diffHunkStyle),
+            inlineStyle = DiffInlineStyle.of(s.diffInlineStyle),
+            hunkColor = DiffHunkColor.of(s.diffHunkColor))) {
         // ── 内容层（必须先绘制）──
         // 登录 -> 主界面也是一次转场：淡入 + 轻微上移 + 缩放，不再硬切
         AnimatedContent(targetState = s.token == null, label = "auth-root",

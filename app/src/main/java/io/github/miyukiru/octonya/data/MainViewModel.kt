@@ -130,8 +130,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setSyntax(v: String) = viewModelScope.launch { store.setSyntax(v) }
     fun setExpressive(v: Boolean) = viewModelScope.launch { store.setExpressive(v) }
     fun setLightMode(v: Boolean) = viewModelScope.launch { store.setLightMode(v) }
+    fun setThemeMode(v: String) = viewModelScope.launch { store.setThemeMode(v) }
     fun setIcon(v: Int) = viewModelScope.launch { store.setIcon(v) }
     fun setMirror(v: String) = viewModelScope.launch { store.setMirror(v) }
+    fun setDiffTheme(v: String) = viewModelScope.launch { store.setDiffTheme(v) }
+    fun setDiffHunkStyle(v: String) = viewModelScope.launch { store.setDiffHunkStyle(v) }
+    fun setDiffInlineStyle(v: String) = viewModelScope.launch { store.setDiffInlineStyle(v) }
+    fun setDiffHunkColor(v: String) = viewModelScope.launch { store.setDiffHunkColor(v) }
     fun setMirrorCustom(v: String) = viewModelScope.launch { store.setMirrorCustom(v) }
     fun dismissAbout() = viewModelScope.launch {
         store.setAboutShown(true); _ui.update { it.copy(showAbout = false) }

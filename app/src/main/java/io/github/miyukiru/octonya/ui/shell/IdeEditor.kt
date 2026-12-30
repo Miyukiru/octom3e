@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import io.github.miyukiru.octonya.ui.components.M3EIcon
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
+import io.github.miyukiru.octonya.theme.DiffPalette
 import io.github.miyukiru.octonya.util.CodeFont
 
 /** 编辑器里的一行：行号槽文字、正文、整行底色、正文色。 */
@@ -45,7 +47,13 @@ data class IdeLine(
     val gutter: String,
     val text: AnnotatedString,
     val background: Color = Color.Transparent,
-    val color: Color = Color.Transparent
+    val color: Color = Color.Transparent,
+    // HTML 风格 diff 专用（diffPalette 非空时生效）：符号列、行号/符号/分隔线配色、整行跨列
+    val sign: String = "",
+    val signColor: Color = Color.Transparent,
+    val numColor: Color = Color.Transparent,
+    val borderColor: Color = Color.Transparent,
+    val fullSpan: Boolean = false
 )
 
 /**
@@ -64,7 +72,8 @@ fun IdeEditor(
     editorBg: Color,
     gutterColor: Color,
     onBack: () -> Unit,
-    actions: @Composable RowScope.() -> Unit = {}
+    actions: @Composable RowScope.() -> Unit = {},
+    diffPalette: DiffPalette? = null
 ) {
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
@@ -93,7 +102,7 @@ fun IdeEditor(
     Column(modifier.fillMaxSize().background(editorBg)) {
         // ── 标签栏 ──
         Row(Modifier.fillMaxWidth().height(44.dp)
-            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
+            .background(diffPalette?.btnBg ?: MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f))
             .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically) {
             ShellIconButton(M3EIconGlyph.ARROW_BACK, onClick = onBack)
@@ -131,28 +140,76 @@ fun IdeEditor(
         // ── 代码区 ──
         Column(Modifier.weight(1f).fillMaxWidth()
             .verticalScroll(vScroll).horizontalScroll(hScroll).then(pinch)) {
-            lines.forEach { line ->
-                Row(Modifier.fillMaxWidth().height(lineHeight).background(line.background),
+            if (diffPalette != null) {
+                // HTML 参考的表头：Line / ± / Content 三列
+                Row(Modifier.fillMaxWidth().height(30.dp)
+                    .background(diffPalette.bgThead),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text(line.gutter, fontFamily = CodeFont,
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = baseSize * 0.85f),
-                        color = gutterColor, textAlign = TextAlign.End,
-                        maxLines = 1,
-                        modifier = Modifier.width(52.dp).padding(end = 10.dp))
-                    Box(Modifier.width(1.dp).height(lineHeight)
-                        .background(gutterColor.copy(alpha = 0.18f)))
-                    Text(text = line.text, fontFamily = CodeFont,
-                        style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * fontScale),
-                        color = if (line.color == Color.Transparent)
-                            MaterialTheme.colorScheme.onSurface else line.color,
-                        maxLines = 1, softWrap = false,
-                        modifier = Modifier.padding(start = 12.dp, end = 24.dp))
+                    Text("Line", fontFamily = CodeFont,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = diffPalette.textThead, textAlign = TextAlign.Center,
+                        modifier = Modifier.width(48.dp))
+                    Text("±", fontFamily = CodeFont,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = diffPalette.textThead, textAlign = TextAlign.Center,
+                        modifier = Modifier.width(28.dp))
+                    Text("Content", fontFamily = CodeFont,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = diffPalette.textThead,
+                        modifier = Modifier.padding(start = 12.dp))
+                }
+            }
+            lines.forEach { line ->
+                Row(Modifier.fillMaxWidth().height(lineHeight)
+                    .background(line.background)
+                    .drawBehind {
+                        if (diffPalette != null && line.borderColor != Color.Transparent)
+                            drawLine(line.borderColor,
+                                androidx.compose.ui.geometry.Offset(0f, size.height - 1f),
+                                androidx.compose.ui.geometry.Offset(size.width, size.height - 1f),
+                                strokeWidth = 1f)
+                    },
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (diffPalette != null && line.fullSpan) {
+                        // hunk header 跨三列，背景用自己的 bgHunk
+                        Text(text = line.text, fontFamily = CodeFont,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * fontScale),
+                            color = if (line.color == Color.Transparent)
+                                diffPalette.textHunk else line.color,
+                            maxLines = 1, softWrap = false,
+                            modifier = Modifier.padding(start = 12.dp, end = 24.dp))
+                    } else {
+                        Text(line.gutter, fontFamily = CodeFont,
+                            style = MaterialTheme.typography.labelSmall.copy(fontSize = baseSize * 0.85f),
+                            color = if (diffPalette != null && line.numColor != Color.Transparent)
+                                line.numColor else gutterColor,
+                            textAlign = TextAlign.End, maxLines = 1,
+                            modifier = Modifier.width(if (diffPalette != null) 48.dp else 52.dp)
+                                .padding(end = if (diffPalette != null) 8.dp else 10.dp))
+                        if (diffPalette != null) {
+                            Text(line.sign, fontFamily = CodeFont,
+                                style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * 0.9f),
+                                color = if (line.signColor != Color.Transparent) line.signColor
+                                    else diffPalette.textLineNum,
+                                textAlign = TextAlign.Center, maxLines = 1,
+                                modifier = Modifier.width(28.dp))
+                        } else Box(Modifier.width(1.dp).height(lineHeight)
+                            .background(gutterColor.copy(alpha = 0.18f)))
+                        Text(text = line.text, fontFamily = CodeFont,
+                            style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * fontScale),
+                            color = if (line.color == Color.Transparent)
+                                (diffPalette?.textCode ?: MaterialTheme.colorScheme.onSurface)
+                            else line.color,
+                            maxLines = 1, softWrap = false,
+                            modifier = Modifier.padding(start = if (diffPalette != null) 6.dp else 12.dp,
+                                end = 24.dp))
+                    }
                 }
             }
         }
         // ── 状态栏 ──
         Row(Modifier.fillMaxWidth().height(28.dp)
-            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
+            .background(diffPalette?.bgThead ?: MaterialTheme.colorScheme.primary.copy(alpha = 0.16f))
             .padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)) {
