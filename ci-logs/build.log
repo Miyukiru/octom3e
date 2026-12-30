@@ -12,16 +12,16 @@ Daemon will be stopped at the end of the build
 > Task :app:packageDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
-> Task :app:parseDebugLocalResources
 > Task :app:mergeDebugResources
+> Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:javaPreCompileDebug
 > Task :app:mergeDebugShaders
-> Task :app:processDebugManifestForPackage
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
 > Task :app:mergeDebugStartupProfile
@@ -39,19 +39,19 @@ Unable to strip the following libraries, packaging them as they are: libdatastor
 > Task :app:writeDebugSigningConfigVersions
 > Task :app:mergeExtDexDebug
 > Task :app:compileDebugKotlin
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/data/MainViewModel.kt:125:35 There is more than one label with such a name in this scope
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/data/MainViewModel.kt:381:30 Parameter 'e' is never used, could be renamed to _
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/data/MainViewModel.kt:126:35 There is more than one label with such a name in this scope
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/data/MainViewModel.kt:442:30 Parameter 'e' is never used, could be renamed to _
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/theme/ColorTokens.kt:187:27 Parameter 'floor' is never used
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/DiffScreen.kt:98:21 Parameter 'vm' is never used
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/DiffScreen.kt:98:40 Parameter 'state' is never used
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/DiffScreen.kt:98:56 Parameter 'syn' is never used
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/DiffScreen.kt:101:21 Parameter 'vm' is never used
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/DiffScreen.kt:101:40 Parameter 'state' is never used
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/DiffScreen.kt:101:56 Parameter 'syn' is never used
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/FilePreviewScreen.kt:29:23 Parameter 'vm' is never used
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/ForksScreen.kt:56:83 Unnecessary non-null assertion (!!) on a non-null receiver of type String
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/ForksScreen.kt:59:83 Unnecessary non-null assertion (!!) on a non-null receiver of type String
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/NotificationDetailScreen.kt:32:65 Parameter 'nav' is never used
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/NotificationDetailScreen.kt:71:44 Unnecessary non-null assertion (!!) on a non-null receiver of type String
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/ProfileEditScreen.kt:29:58 Parameter 'nav' is never used
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/PublishScreen.kt:47:38 Parameter 'state' is never used
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/SettingsScreen.kt:80:55 Parameter 'nav' is never used
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/SettingsScreen.kt:81:55 Parameter 'nav' is never used
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/WebSessionScreen.kt:125:42 This declaration overrides deprecated member but not marked as deprecated itself. Please add @Deprecated annotation or suppress. See https://youtrack.jetbrains.com/issue/KT-47902 for details
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:44:46 'CallMerge: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.CallMerge
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:49:41 'Login: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Login
@@ -62,8 +62,8 @@ w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:83:47 'ExitToApp: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.ExitToApp
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:89:45 'Article: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Article
 w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/components/M3EIcon.kt:90:49 'Notes: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Rounded.Notes
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/DiffPreviewPanel.kt:97:29 Parameter 'p' is never used
-w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/Shell.kt:359:5 Parameter 'filled' is never used
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/DiffPreviewPanel.kt:88:29 Parameter 'p' is never used
+w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru/octonya/ui/shell/Shell.kt:368:5 Parameter 'filled' is never used
 
 > Task :app:compileDebugJavaWithJavac
 > Task :app:dexBuilderDebug
@@ -74,8 +74,8 @@ w: file:///home/runner/work/octom3e/octom3e/app/src/main/java/io/github/miyukiru
 > Task :app:packageDebug
 > Task :app:createDebugApkListingFileRedirect
 > Task :app:assembleDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798621908803.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798625865964.json
 
-BUILD SUCCESSFUL in 1m 16s
+BUILD SUCCESSFUL in 1m 12s
 39 actionable tasks: 39 executed
-RUN_ID=52718540548 SHA=bcf61731e2ce94953d9a5c08fa021b381168426b CONCLUSION=success
+RUN_ID=52729109983 SHA=9e1c0c5db4060a196066bbc4d4f318f5837974f5 CONCLUSION=success
