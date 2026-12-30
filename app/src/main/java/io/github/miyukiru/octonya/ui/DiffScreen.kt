@@ -1,5 +1,11 @@
 package io.github.miyukiru.octonya.ui
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -47,11 +53,23 @@ fun DiffScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
     val files = state.diffFiles
     var idx by remember(state.diffTitle) { mutableStateOf(0) }
     var showStyle by remember { mutableStateOf(false) }
+    var view by remember { mutableStateOf(0) }
     val file = files.getOrNull(idx.coerceAtMost(files.size - 1).coerceAtLeast(0))
+    val csvAvailable = file != null && hasCsvContent(file.filename, file.patch)
 
     val lines = remember(file, style, p, syn) {
         if (file == null) emptyList()
         else buildDiffLines(file.patch ?: "（无文本 diff）", p, style, syn, classic)
+    }
+
+    if (view == 1 && csvAvailable && file != null) {
+        CsvDiffPanel(
+            fileName = file.filename.substringAfterLast('/'),
+            patch = file.patch ?: "",
+            style = style,
+            editorBg = style.palette().bgContainer,
+            onBack = { view = 0 })
+        return
     }
 
     IdeEditor(
@@ -64,6 +82,9 @@ fun DiffScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
         gutterColor = p?.textLineNum ?: classic.comment,
         onBack = back,
         diffPalette = p,
+        tabsRow = if (p != null && csvAvailable) {
+            { DiffViewTabs(view, { v -> view = v }, p) }
+        } else null,
         actions = {
             DiffActions(files.size, vm, state, syn, onPrev = { idx = (idx - 1 + files.size) % files.size },
                 onNext = { idx = (idx + 1) % files.size }, onStyle = { showStyle = true })
@@ -117,12 +138,13 @@ private fun DiffStyleSheet(vm: MainViewModel, state: UiState, onDismiss: () -> U
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StyleChips(items: List<Pair<String, String>>, current: String,
                        onSelect: (String) -> Unit) {
-    androidx.compose.foundation.layout.FlowRow(
-        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
-        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
         modifier = Modifier.padding(bottom = 10.dp)) {
         items.forEach { (id, label) ->
             io.github.miyukiru.octonya.ui.components.M3EChip(
@@ -157,8 +179,20 @@ private fun buildDiffLines(
         if (!ra.isEmpty()) inline[i] = ra
         if (!rb.isEmpty()) inline[j] = rb
     }
+    // 内嵌表格：连续 `| ... |` 块的首行作为表头，分隔行 `| --- |` 跳过，
+    // 对应 HTML 的 .nested-table / .nested-table-wrap，不再把竖线当普通文本染色。
+    val tableHeaderIdx = mutableSetOf<Int>()
+    val tableSkip = mutableSetOf<Int>()
+    var inTable = false
+    parsed.forEachIndexed { i, dl ->
+        val isT = isTableLine(dl.text) && !isTableSeparator(dl.text)
+        if (isTableSeparator(dl.text)) { tableSkip += i; return@forEachIndexed }
+        if (isT) {
+            if (!inTable) { tableHeaderIdx += i; inTable = true }
+        } else inTable = false
+    }
     var oldNo = 0; var newNo = 0
-    return parsed.mapIndexed { index, dl ->
+    return parsed.mapIndexedNotNull { index, dl ->
         val body = dl.text.removePrefix("+").removePrefix("-")
         val prefixLen = dl.text.length - body.length
         val marker = when (dl.kind) {
@@ -177,16 +211,17 @@ private fun buildDiffLines(
             else -> 0
         }.let { if (it == 0) "" else it.toString() }
 
-        // 正文：表格行列边界染色 + 语法高亮 + 行内差异着色
+        // 结构化表格行（HTML 风格视图）
+        if (p != null && index in tableSkip) return@mapIndexedNotNull null
+        if (p != null && isTableLine(dl.text) && !isTableSeparator(dl.text)) {
+            return@mapIndexedNotNull tableLine(dl, p, num,
+                header = index in tableHeaderIdx)
+        }
+
+        // 正文：语法高亮 + 行内差异着色
         val text: AnnotatedString = buildAnnotatedString {
             if (prefixLen > 0 && p == null) append(dl.text.substring(0, prefixLen))
-            val isTable = body.trimStart().startsWith("|")
-            if (isTable) {
-                body.split("|").forEachIndexed { i, seg ->
-                    if (i > 0) withStyle(SpanStyle(color = syn.keyword)) { append("|") }
-                    if (seg.isNotEmpty()) append(highlightCode(seg, syn).subSequence(0, seg.length))
-                }
-            } else append(highlightCode(body, syn))
+            append(highlightCode(body, syn))
             inline[index]?.let { r ->
                 if (r.isEmpty()) return@let
                 val c = if (parsed[index].kind == DiffKind.ADD) syn.added else syn.deleted
@@ -209,17 +244,17 @@ private fun buildDiffLines(
                 DiffKind.META -> classic.type.copy(alpha = 0.10f) to classic.type
                 DiffKind.CONTEXT -> classic.bg to classic.fg
             }
-            val body2 = dl.text.removePrefix("+").removePrefix("-")
-            val isTable = body2.trimStart().startsWith("|")
+            // Classic 的表格行也用列边界染色（保留原版行为）
+            val isTable = body.trimStart().startsWith("|")
             val classicText = if (isTable) buildAnnotatedString {
-                val pre = dl.text.length - body2.length
+                val pre = dl.text.length - body.length
                 if (pre > 0) append(dl.text.substring(0, pre))
-                body2.split("|").forEachIndexed { i, seg ->
+                body.split("|").forEachIndexed { i, seg ->
                     if (i > 0) withStyle(SpanStyle(color = classic.keyword)) { append("|") }
                     if (seg.isNotEmpty()) append(highlightCode(seg, classic).subSequence(0, seg.length))
                 }
             } else plain
-            return@mapIndexed IdeLine(
+            return@mapIndexedNotNull IdeLine(
                 gutter = if (isTable) "▦" else marker, text = classicText,
                 background = bg, color = fg)
         }
@@ -230,10 +265,10 @@ private fun buildDiffLines(
                 val pill = style.hunkStyle == DiffHunkStyle.PILL
                 val hunk = buildAnnotatedString {
                     val m = Regex("""@@\s+(-\d+(?:,\d+)?)\s+(\+\d+(?:,\d+)?)\s+@@\s*(.*)""").find(dl.text)
-                    fun piece(s: String, c: androidx.compose.ui.graphics.Color, bgAlpha: Float) {
+                    fun piece(str: String, c: androidx.compose.ui.graphics.Color, bgAlpha: Float) {
                         withStyle(SpanStyle(color = c,
                             background = if (pill) c.copy(alpha = bgAlpha)
-                                else androidx.compose.ui.graphics.Color.Unspecified)) { append(s) }
+                                else androidx.compose.ui.graphics.Color.Unspecified)) { append(str) }
                     }
                     if (m != null) {
                         piece("@@ ", mc, 0.16f); piece(m.groupValues[1] + " ", p.textDelSign, 0.14f)

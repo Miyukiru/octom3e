@@ -208,3 +208,10 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **页面内与设置页双入口**：diff 页顶栏 PALETTE 打开样式弹层；设置页「差异对比视图」分组含主题、三档开关和 `DiffPreviewPanel` 实时预览（不另开页面）。
 - **应用主题补齐完整深浅两套**：7 个预设（默认 / Catppuccin / Dracula / Nord / Tokyo Night / GitHub / Monokai Pro / 自定义）每个都有显式 dark 与 light 令牌，`mapToMaterialColorScheme` 从算法派生改为 `lightTokensFor` 精确取对应浅色令牌；新增 DEFAULT 预设取自 HTML 的 `[data-theme="default"]` 深/浅。
 - **默认跟随系统**：新增 `themeMode = system / light / dark`，全新安装默认 `system`（用 `isSystemInDarkTheme()` 决定），老版本数据按原 `lightMode` 平滑迁移不突变；设置页「浅色模式」开关换成三格矢量分段「跟随系统 / 浅色 / 深色」。diff 视图深浅同步跟随。
+
+### Diff View 完全参照 diff-view.html（表格渲染修复）
+
+- **内嵌表格 bug 修复**：旧版把 `|` 当普通文本用 `split("|")` 染色，会产生首尾空段、列不对齐、表头无底色。现在按 HTML 的 `.nested-table` 做结构化单元格：`isTableLine` / `isTableSeparator` / `splitCells` 统一切列、跳过 `| --- |` 分隔行、连续块首行作表头，单元格有 1px 边框、表头铺底、随 +/− 行语义变色。
+- **行级 + 单元格级 CSV Diff**：对应 HTML 的「CSV 单元格级 Diff」页签，按首列 key 对齐新旧行，输出表头 / removed / added / modified / context 五类行；修改过的单元格用 `old → new`（删除线 + 新增绿）展示并叠 `synDec` 16% 底色，图例与状态栏齐全。
+- **页签切换**：`DiffViewTabs`（代码 Diff / CSV 单元格级 Diff）只在检测到 CSV/表格内容时出现；CSV 面板走全屏视图，标签栏、图例、单元格表格、状态栏配色都由当前 DiffPalette 驱动，13 主题深浅与三个样式开关同步生效。
+- 修掉上次编译失败：DiffScreen 缺 `Text` / `dp` / `padding` / `ExperimentalLayoutApi` 导入与 FlowRow 包名。

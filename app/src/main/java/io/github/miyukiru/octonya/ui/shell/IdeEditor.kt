@@ -53,7 +53,27 @@ data class IdeLine(
     val signColor: Color = Color.Transparent,
     val numColor: Color = Color.Transparent,
     val borderColor: Color = Color.Transparent,
-    val fullSpan: Boolean = false
+    val fullSpan: Boolean = false,
+    /** HTML 参考的嵌套表格 / CSV 行：结构化单元格，不再把竖线当普通文本染色。 */
+    val table: DiffTable? = null
+)
+
+/** 一整行表格：行号、± 符号与等宽单元格；表头/边框/修改态由 DiffPalette 提供。 */
+data class DiffTable(
+    val num: String = "",
+    val sign: String = "",
+    val cells: List<String>,
+    val header: Boolean = false,
+    val border: Color = Color.Transparent,
+    val cellBorder: Color = Color.Transparent,
+    val headerBg: Color = Color.Transparent,
+    val headerFg: Color = Color.Transparent,
+    val textColor: Color = Color.Transparent,
+    val numColor: Color = Color.Transparent,
+    val signColor: Color = Color.Transparent,
+    /** CSV 单元格级差异：哪些列被改过，以及旧值（用于 old → new 展示） */
+    val modified: Set<Int> = emptySet(),
+    val oldValues: Map<Int, String> = emptyMap()
 )
 
 /**
@@ -73,7 +93,8 @@ fun IdeEditor(
     gutterColor: Color,
     onBack: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
-    diffPalette: DiffPalette? = null
+    diffPalette: DiffPalette? = null,
+    tabsRow: @Composable (() -> Unit)? = null
 ) {
     val hScroll = rememberScrollState()
     val vScroll = rememberScrollState()
@@ -137,6 +158,7 @@ fun IdeEditor(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp)
                     .background(editorBg))
         }
+        tabsRow?.invoke()
         // ── 代码区 ──
         Column(Modifier.weight(1f).fillMaxWidth()
             .verticalScroll(vScroll).horizontalScroll(hScroll).then(pinch)) {
@@ -170,7 +192,9 @@ fun IdeEditor(
                                 strokeWidth = 1f)
                     },
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (diffPalette != null && line.fullSpan) {
+                    if (diffPalette != null && line.table != null) {
+                        DiffTableRow(line.table, baseSize, fontScale, lineHeight)
+                    } else if (diffPalette != null && line.fullSpan) {
                         // hunk header 跨三列，背景用自己的 bgHunk
                         Text(text = line.text, fontFamily = CodeFont,
                             style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * fontScale),
@@ -232,3 +256,72 @@ private fun StatusChip(text: String) {
 
 @Composable
 private fun Spacer8() = androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp))
+
+
+/** 结构化表格行：行号槽 + ± 槽 + 单元格（1px 边框、表头铺底、修改态高亮）。 */
+@Composable
+private fun DiffTableRow(t: DiffTable, baseSize: androidx.compose.ui.unit.TextUnit,
+                         fontScale: Float, lineHeight: androidx.compose.ui.unit.Dp) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(t.num, fontFamily = CodeFont,
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = baseSize * 0.85f),
+            color = t.numColor, textAlign = TextAlign.End, maxLines = 1,
+            modifier = Modifier.width(48.dp).padding(end = 8.dp))
+        Text(t.sign, fontFamily = CodeFont,
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = baseSize * 0.9f),
+            color = t.signColor, textAlign = TextAlign.Center, maxLines = 1,
+            modifier = Modifier.width(28.dp))
+        Row(Modifier.padding(start = 6.dp, end = 24.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            t.cells.forEachIndexed { i, cell ->
+                val changed = i in t.modified
+                val bg = when {
+                    t.header -> t.headerBg
+                    changed -> t.cellBorder.copy(alpha = 0.16f)
+                    else -> Color.Transparent
+                }
+                Box(Modifier.widthIn(min = 76.dp).height(lineHeight - 4.dp)
+                    .background(bg)
+                    .then(if (changed) Modifier.background(
+                        t.cellBorder.copy(alpha = 0.24f)) else Modifier)
+                    .drawBehind {
+                        val c = if (t.header) t.border else t.cellBorder
+                        drawLine(c, androidx.compose.ui.geometry.Offset(0f, 0f),
+                            androidx.compose.ui.geometry.Offset(size.width, 0f), 1f)
+                        drawLine(c, androidx.compose.ui.geometry.Offset(0f, size.height - 1f),
+                            androidx.compose.ui.geometry.Offset(size.width, size.height - 1f), 1f)
+                        drawLine(c, androidx.compose.ui.geometry.Offset(size.width - 1f, 0f),
+                            androidx.compose.ui.geometry.Offset(size.width - 1f, size.height), 1f)
+                    }
+                    .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.CenterStart) {
+                    if (changed && t.oldValues.containsKey(i)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(t.oldValues[i].orEmpty(), fontFamily = CodeFont,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontSize = baseSize * fontScale * 0.85f),
+                                color = t.cellBorder,
+                                textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough,
+                                maxLines = 1)
+                            Text(" → ", fontFamily = CodeFont,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = t.numColor)
+                            Text(cell, fontFamily = CodeFont,
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontSize = baseSize * fontScale),
+                                color = t.textColor,
+                                fontWeight = androidx.compose.ui.text.font.FontWeight.W600,
+                                maxLines = 1)
+                        }
+                    } else Text(cell, fontFamily = CodeFont,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = baseSize * fontScale),
+                        color = if (t.header) t.headerFg else t.textColor,
+                        fontWeight = if (t.header) androidx.compose.ui.text.font.FontWeight.W600
+                            else androidx.compose.ui.text.font.FontWeight.Normal,
+                        maxLines = 1, softWrap = false)
+                }
+            }
+        }
+    }
+}
