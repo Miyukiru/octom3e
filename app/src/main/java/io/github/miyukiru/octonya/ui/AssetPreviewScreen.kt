@@ -165,7 +165,7 @@ private fun FontSampleText(text: String, ff: FontFamily) {
                         .background(hairline))
                 line.trimStart().startsWith("<title") -> {
                     val content = Regex("""<title[^>]*>(.*?)</title>""")
-                        .find(line)?.groupValues[1]
+                        .find(line)?.groupValues?.getOrNull(1)
                         ?: line.replace(Regex("</?title[^>]*>"), "")
                     val lg = line.contains("size=\"lg\"")
                     val normal = line.contains("weight=\"normal\"")
