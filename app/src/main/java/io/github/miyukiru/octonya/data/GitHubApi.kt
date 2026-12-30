@@ -41,6 +41,11 @@ interface GitHubApi {
     @GET("repos/{owner}/{repo}/commits/{sha}") suspend fun commitDetail(@Path("owner") o: String, @Path("repo") r: String,
                                                                         @Path("sha") sha: String): CommitDetail
     /** 当前用户 star 过的仓库，按收藏时间倒序。 */
+    /** 某仓库的派生列表（谁复刻了它），按创建时间倒序。 */
+    @GET("repos/{owner}/{repo}/forks") suspend fun forks(@Path("owner") o: String,
+                                                         @Path("repo") r: String,
+                                                         @Query("sort") sort: String = "newest",
+                                                         @Query("per_page") n: Int = 50): List<Repo>
     /** Fork 复刻：返回新仓库对象。 */
     @POST("repos/{owner}/{repo}/forks") suspend fun forkRepo(@Path("owner") o: String,
                                                               @Path("repo") r: String): Repo

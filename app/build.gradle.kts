@@ -1,7 +1,17 @@
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
+
+// 版本号格式 1.YYMMDD.HH，按 Asia/Shanghai 构建时间自动生成。
+// 例：2026-12-25 19 点构建 -> 1.261225.19
+val buildStamp: String = LocalDateTime.now(ZoneId.of("Asia/Shanghai"))
+    .format(DateTimeFormatter.ofPattern("yyMMddHH"))
+val versionLabel = "1.${buildStamp.take(6)}.${buildStamp.takeLast(2)}"
 
 android {
     namespace = "io.github.miyukiru.octonya"
@@ -11,8 +21,8 @@ android {
         applicationId = "io.github.miyukiru.octonya" // io.github.<用户名小写>.<项目名小写>
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = buildStamp.toInt()
+        versionName = versionLabel
     }
 
     buildTypes {
@@ -26,7 +36,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     // Compose Compiler 1.5.14 与 Kotlin 1.9.24 配套
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     packaging { resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" } }

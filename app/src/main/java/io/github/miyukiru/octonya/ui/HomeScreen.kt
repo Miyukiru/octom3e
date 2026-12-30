@@ -46,6 +46,8 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                 actions = {
                     ShellIconButton(M3EIconGlyph.STAR) { vm.loadStarred(); nav("starred") }
                     Spacer(Modifier.size(6.dp))
+                    ShellIconButton(M3EIconGlyph.CALL_MERGE) { vm.loadMyForks(); nav("forks") }
+                    Spacer(Modifier.size(6.dp))
                     ShellIconButton(M3EIconGlyph.ARCHIVE) { nav("publish") }
                     Spacer(Modifier.size(6.dp))
                     ShellIconButton(M3EIconGlyph.REFRESH) { vm.refresh() }

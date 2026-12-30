@@ -36,6 +36,9 @@ data class UiState(
     val starredTimes: Map<String, String> = emptyMap(),
     val notificationDetail: NotificationDetail? = null,
     val webUrl: String? = null, val webTitle: String = "GitHub 网页",
+    val webSignedIn: Boolean = false, val webUser: String? = null,
+    val forkList: List<Repo> = emptyList(), val forkTitle: String = "复刻",
+    val forkLoading: Boolean = false,
     val repoTab: Int = 0
 )
 
@@ -209,6 +212,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun openWeb(url: String, title: String = "GitHub 网页") =
         _ui.update { it.copy(webUrl = url, webTitle = title) }
     fun closeWeb() = _ui.update { it.copy(webUrl = null, webTitle = "GitHub 网页") }
+    /** WebView 检测到 GitHub 网页会话已建立：记录登录态，供登录页给出进入 App 的下一步。 */
+    fun onWebSignedIn(user: String?) =
+        _ui.update { it.copy(webSignedIn = true, webUser = user?.takeIf { it.isNotBlank() } ?: it.webUser) }
 
     // ---- Star 收藏 ----
     fun loadStarred() = viewModelScope.launch {
@@ -296,6 +302,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
     fun loadNotifications() = viewModelScope.launch {
         runCatching { api.notifications() }.onSuccess { n -> _ui.update { it.copy(notifications = n) } }.onFailure(::err)
+    }
+
+    // ---- Fork 派生 / 复刻列表 ----
+    /** 查看某仓库的派生列表（谁复刻了它）。 */
+    fun loadForksOf(repo: Repo) = viewModelScope.launch {
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        _ui.update { it.copy(forkTitle = "派生自 ${repo.fullName}", forkList = emptyList(), forkLoading = true) }
+        val v = api.forksOf(o, repo.name)
+        _ui.update { it.copy(forkList = v, forkLoading = false) }
+    }
+    /** 查看我复刻过的项目。 */
+    fun loadMyForks() = viewModelScope.launch {
+        _ui.update { it.copy(forkTitle = "我复刻的项目", forkList = emptyList(), forkLoading = true) }
+        val v = api.myForks()
+        _ui.update { it.copy(forkList = v, forkLoading = false) }
+    }
+    fun refreshForks() = viewModelScope.launch {
+        val t = _ui.value.forkTitle
+        val v = if (t.startsWith("派生自 ") && _ui.value.selectedRepo != null) {
+            val r = _ui.value.selectedRepo!!
+            api.forksOf(r.owner.login.ifBlank { r.fullName.substringBefore('/') }, r.name)
+        } else api.myForks()
+        _ui.update { it.copy(forkList = v, forkLoading = false) }
     }
 
     // ---- 复刻 / 发布项目 ----

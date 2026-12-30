@@ -159,6 +159,7 @@ fun OctoNyaApp(vm: MainViewModel) {
                             "notifications" -> NotificationsScreen(vm, state, ::nav)
                             "settings" -> SettingsScreen(vm, state, ::nav)
                             "starred" -> StarredScreen(vm, state, ::nav, ::back)
+                            "forks" -> ForksScreen(vm, state, ::nav, ::back)
                             "follow" -> FollowListScreen(vm, state, ::back)
                             "publish" -> PublishScreen(vm, state, ::back)
                             "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)

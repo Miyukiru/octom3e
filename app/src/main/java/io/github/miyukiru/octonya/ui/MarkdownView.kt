@@ -125,8 +125,8 @@ private fun MarkdownBlocks(
                 is MdBlock.Rule -> Box(Modifier.fillMaxWidth().height(1.dp)
                     .background(fg.copy(alpha = 0.15f)))
                 is MdBlock.Image -> RemoteImage(resolveImageUrl(block.url, imageBase), block.alt,
-                    badge = block.badge, onClick = { viewer = resolveImageUrl(block.url, imageBase) })
-                is MdBlock.BadgeRow -> BadgeRow(block, imageBase) { u -> viewer = u }
+                    badge = block.badge, onClick = { onImage(resolveImageUrl(block.url, imageBase)) })
+                is MdBlock.BadgeRow -> BadgeRow(block, imageBase) { u -> onImage(u) }
                 is MdBlock.Table -> MdTable(block)
                 is MdBlock.Details -> DetailsBlock(block.summary, block.body,
                     imageBase, fg, accent, codeBg, palette, onImage)
@@ -137,13 +137,15 @@ private fun MarkdownBlocks(
 
 /** README 图片统一 ImageLoader：支持 SVG 徽章、GIF / 动画 WebP / APNG 等动图。 */
 @Composable
-private fun rememberMarkdownImageLoader() = remember(LocalContext.current) {
+private fun rememberMarkdownImageLoader(): coil.ImageLoader {
     val ctx = LocalContext.current
+    return remember(ctx) {
     ctx.imageLoader.newBuilder().components {
         add(SvgDecoder.Factory())
         if (android.os.Build.VERSION.SDK_INT >= 28) add(ImageDecoderDecoder.Factory())
         else add(coil.decode.GifDecoder.Factory())
     }.build()
+    }
 }
 
 /** <details> 折叠块：矢量展开/收起图标 + 内部 Markdown 递归渲染。 */
@@ -192,8 +194,9 @@ private fun FullImageViewer(url: String, onClose: () -> Unit) {
                 }
             }) {
             val loader = rememberMarkdownImageLoader()
-            AsyncImage(model = remember(url) {
-                ImageRequest.Builder(LocalContext.current).data(url).crossfade(true).build() },
+            val viewerCtx = LocalContext.current
+            AsyncImage(model = remember(url, viewerCtx) {
+                ImageRequest.Builder(viewerCtx).data(url).crossfade(true).build() },
                 imageLoader = loader,
                 contentDescription = null,
                 contentScale = ContentScale.Fit,

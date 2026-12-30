@@ -19,8 +19,11 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.miyukiru.octonya.BuildConfig
 import io.github.miyukiru.octonya.ui.components.M3EIcon
+import io.github.miyukiru.octonya.BuildConfig
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
+import io.github.miyukiru.octonya.BuildConfig
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.shell.AppSheet
 import io.github.miyukiru.octonya.ui.shell.ShellButton
@@ -75,6 +78,9 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     ShellListRow("GitHub", subtitle = "@Miyukiru", glyph = M3EIconGlyph.PERSON)
                     ShellGroupDivider()
                     ShellListRow("项目仓库", subtitle = REPO_URL, glyph = M3EIconGlyph.FOLDER)
+                    ShellGroupDivider()
+                    ShellListRow("版本", subtitle = BuildConfig.VERSION_NAME,
+                        glyph = M3EIconGlyph.INFO)
                 }
                 Spacer(Modifier.height(12.dp))
                 Para("欢迎提交 Issue 与 Pull Request，帮助 OctoNya 继续完善。")

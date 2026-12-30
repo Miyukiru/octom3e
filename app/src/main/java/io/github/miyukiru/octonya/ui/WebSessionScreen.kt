@@ -65,6 +65,23 @@ fun WebSessionScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
             onLeading = { vm.closeWeb(); back() },
             actions = {
                 ShellIconButton(M3EIconGlyph.REFRESH, onClick = { webView.value?.reload() })
+                // 创建令牌页：读取页面上一次性显示的 PAT，直接完成 App 登录并进入主界面。
+                if (url.contains("settings/tokens")) {
+                    ShellIconButton(M3EIconGlyph.LOGIN, onClick = {
+                        webView.value?.evaluateJavascript(
+                            "(function(){var t=(document.body&&document.body.innerText)||'';" +
+                                "var m=t.match(/ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/);" +
+                                "return m?m[0]:'';})()"
+                        ) { r ->
+                            val tok = r?.trim()?.trim('"').orEmpty()
+                            if (tok.startsWith("ghp_") || tok.startsWith("github_pat_")) {
+                                vm.login(tok)
+                                vm.closeWeb()
+                                back()
+                            }
+                        }
+                    })
+                }
                 ShellIconButton(M3EIconGlyph.OPEN_IN_NEW, onClick = {
                     runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
                 })
@@ -94,6 +111,16 @@ fun WebSessionScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
                             override fun onPageFinished(view: WebView?, u: String?) {
                                 progress = false
                                 view?.title?.takeIf { it.isNotBlank() }?.let { title = it }
+                                val cookie = CookieManager.getInstance()
+                                    .getCookie("https://github.com").orEmpty()
+                                if (cookie.contains("logged_in=yes") || cookie.contains("user_session=")) {
+                                    val name = Regex("""dotcom_user=([^;]+)""").find(cookie)
+                                        ?.groupValues?.get(1)?.let { raw ->
+                                            runCatching { java.net.URLDecoder.decode(raw, "UTF-8") }
+                                                .getOrDefault(raw)
+                                        }
+                                    vm.onWebSignedIn(name)
+                                }
                             }
                             override fun shouldOverrideUrlLoading(view: WebView?, u: String?): Boolean {
                                 // github.com 站内一律留在应用内，外链才交给系统

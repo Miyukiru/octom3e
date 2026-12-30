@@ -236,3 +236,11 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **只增不减的 ID 集合**：`loadStarred()` 旧实现把服务端结果并进 `starredIds`，取消收藏后 ID 永久残留；`checkStarred` 又只在「不在集合里」时才查，导致详情页 star 图标再也无法核对服务端真实状态。现在以 `/user/starred` 返回为权威集合替换，并用 `pendingStars` 保留正在请求中的乐观项避免图标闪回。
 - **点 Star 后不完整刷新**：`toggleStar()` 成功后现在会拉一次权威列表，补齐 `starred_at` 收藏时间、按时间重排、纠正 repo 字段不一致；失败仍回滚并提示。
 - **双向核对**：打开任意仓库无条件 `checkStarred`，服务端说没 star 就从集合中移除，能纠正本地陈旧状态；主页「刷新」按钮现在同时 `loadHome()` + `loadStarred()`，网页端/其它设备的 star 变更也能同步过来；切换账号清空收藏时间并重新同步。
+
+### 版本时间戳与前一阶段修复合集
+
+- **版本号格式**：`1.YYMMDD.HH`，按 Asia/Shanghai 构建时间自动生成（例：2026-12-25 19 点 → `1.261225.19`）。`versionCode` 同步为 `YYMMDDHH` 整数，`versionName` 在「关于 → 开发者」页可见。
+- **Fork 页**：仓库详情「派生」查 `/repos/{o}/{r}/forks`，主页顶栏 CALL_MERGE 矢量按钮查「我复刻的项目」，点行进仓库详情。
+- **网页登录闭环**：WebView 检测会话 Cookie 回传登录页；已登录网页账号后可直接生成 PAT 一键登录，或走应用内设备码授权；令牌创建页顶栏提供矢量「一键登录」。
+- **Star 同步**：`/user/starred` 权威集合替换、乐观项 pending 保护、成功后重新拉取、打开仓库双向核对、主页刷新同步收藏、切账号清空。
+- **README 编译修复**：抽离 `MarkdownBlocks` 后残留 `viewer` 引用与 `remember` 内非法 Composable 调用修正。

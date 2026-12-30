@@ -18,6 +18,7 @@ data class Repo(
     @SerializedName("default_branch") val defaultBranch: String = "main",
     @SerializedName("updated_at") val updatedAt: String = "",
     @SerializedName("html_url") val htmlUrl: String = "", val private: Boolean = false,
+    val fork: Boolean = false, val parent: Repo? = null,
     val owner: Owner = Owner())
 data class SearchResult(@SerializedName("total_count") val totalCount: Int = 0, val items: List<Repo> = emptyList())
 data class Issue(val number: Int = 0, val title: String = "", val state: String = "",

@@ -40,6 +40,12 @@ class GitHubRepository {
     suspend fun releases(o: String, r: String) = api.releases(o, r)
     suspend fun notifications() = api.notifications()
     suspend fun forkRepo(o: String, r: String) = api.forkRepo(o, r)
+    /** 某仓库的派生列表。 */
+    suspend fun forksOf(o: String, r: String): List<Repo> =
+        runCatching { api.forks(o, r) }.getOrDefault(emptyList())
+    /** 我复刻过的项目：/user/repos 里 fork=true，parent 带原仓库全名。 */
+    suspend fun myForks(): List<Repo> =
+        runCatching { api.myRepos().filter { it.fork } }.getOrDefault(emptyList())
     suspend fun createRepo(name: String, desc: String, private: Boolean) =
         api.createRepo(mapOf("name" to name, "description" to desc,
             "private" to private, "auto_init" to true))

@@ -112,6 +112,8 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                         downloadWithMirror(ctx, state.settings,
                             "https://github.com/${repo.fullName}/archive/refs/heads/${repo.defaultBranch}.zip")
                     }, Modifier.weight(1f), glyph = M3EIconGlyph.DOWNLOAD)
+                    ShellButton("派生", { vm.loadForksOf(repo); nav("forks") },
+                        Modifier.weight(1f), filled = false, glyph = M3EIconGlyph.CALL_MERGE)
                     ShellButton("分享", ::shareRepo, Modifier.weight(1f), filled = false, glyph = M3EIconGlyph.SHARE)
                     ShellButton(if (starred) "已收藏" else "Star", { vm.toggleStar(repo) },
                         Modifier.weight(1f), filled = !starred, glyph = M3EIconGlyph.STAR)

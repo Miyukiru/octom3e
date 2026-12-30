@@ -34,8 +34,15 @@ import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.components.M3EIconSize
 import io.github.miyukiru.octonya.ui.components.M3EPillButton
 import io.github.miyukiru.octonya.ui.shell.ShellButton
+import io.github.miyukiru.octonya.ui.shell.ShellGroup
+import io.github.miyukiru.octonya.ui.shell.ShellGroupDivider
+import io.github.miyukiru.octonya.ui.shell.ShellListRow
 import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 import io.github.miyukiru.octonya.ui.components.M3ESnackbar
+
+/** 网页端创建令牌页：已登录网页会话时打开即可一键生成 PAT。 */
+const val TOKEN_NEW_URL =
+    "https://github.com/settings/tokens/new?scopes=repo,read:user,notifications&description=OctoNya"
 
 @Composable
 fun LoginScreen(vm: MainViewModel, state: UiState) {
@@ -95,8 +102,13 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
                             color = MaterialTheme.colorScheme.primary)
                         Spacer(Modifier.height(12.dp))
                         ShellButton(onClick = {
+                            vm.openWeb(code.verification_uri, "设备码授权")
+                        }, label = "应用内授权（推荐）", glyph = M3EIconGlyph.LOGIN)
+                        Spacer(Modifier.height(8.dp))
+                        ShellButton(onClick = {
                             ctx.startActivity(Intent(Intent.ACTION_VIEW, code.verification_uri.toUri()))
-                        }, label = "打开验证页", glyph = M3EIconGlyph.OPEN_IN_NEW)
+                        }, label = "在浏览器打开验证页", filled = false,
+                            glyph = M3EIconGlyph.OPEN_IN_NEW)
                         Spacer(Modifier.height(8.dp))
                         Text("授权完成后会自动登录；每 ${code.interval}s 轮询一次，${code.expires_in / 60} 分钟内有效。",
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -117,6 +129,25 @@ fun LoginScreen(vm: MainViewModel, state: UiState) {
             }, label = "应用内登录 GitHub 网页", modifier = Modifier.fillMaxWidth(),
                 glyph = M3EIconGlyph.LOGIN)
             Spacer(Modifier.height(10.dp))
+            if (state.webSignedIn) {
+                ShellGroup {
+                    ShellListRow(title = "已登录 GitHub 网页账号",
+                        subtitle = state.webUser?.let { "@$it · 网页会话有效" }
+                            ?: "网页会话有效",
+                        glyph = M3EIconGlyph.CHECK_CIRCLE)
+                    ShellGroupDivider()
+                    ShellListRow(title = "创建令牌并进入 App",
+                        subtitle = "在应用内生成 Personal Access Token，复制后回到「令牌登录」",
+                        glyph = M3EIconGlyph.LOGIN,
+                        onClick = { vm.openWeb(TOKEN_NEW_URL, "创建访问令牌") })
+                    ShellGroupDivider()
+                    ShellListRow(title = "设备码授权进入 App",
+                        subtitle = "网页已登录，授权页点一下即可完成，随后自动进入主界面",
+                        glyph = M3EIconGlyph.CODE,
+                        onClick = { mode = 1 })
+                }
+                Spacer(Modifier.height(10.dp))
+            }
             Text("网页登录不会生成 Personal Access Token；浏览仓库、通知等功能仍需令牌或设备码登录。",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
