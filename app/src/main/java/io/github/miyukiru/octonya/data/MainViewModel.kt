@@ -386,6 +386,44 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }.onFailure(::err)
     }
 
+    // ---- 仓库管理（主页长按菜单，高危操作在 UI 层做二次验证） ----
+    /** 设为公开 / 私密；成功后用服务端返回的 Repo 同步本地列表与当前详情。 */
+    fun setRepoVisibility(repo: Repo, makePrivate: Boolean) = viewModelScope.launch {
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        val r = repo.name
+        _ui.update { it.copy(loading = true) }
+        runCatching { api.setRepoVisibility(o, r, makePrivate) }
+            .onSuccess { updated ->
+                _ui.update { st -> st.copy(loading = false,
+                    repos = st.repos.map { if (it.id == repo.id) updated else it },
+                    selectedRepo = st.selectedRepo?.let { if (it.id == repo.id) updated else it },
+                    error = "已将 ${repo.fullName} 设为${if (makePrivate) "私密" else "公开"}仓库") }
+            }
+            .onFailure { e ->
+                _ui.update { it.copy(loading = false) }
+                err(e)
+            }
+    }
+
+    /** 删除仓库：成功后从本地列表移除并刷新主页；权限不足会带出服务端提示。 */
+    fun deleteRepo(repo: Repo) = viewModelScope.launch {
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        val r = repo.name
+        _ui.update { it.copy(loading = true) }
+        runCatching {
+            val res = api.deleteRepo(o, r)
+            if (!res.isSuccessful) throw IllegalStateException(
+                "删除失败（HTTP ${res.code()}）：需要令牌具备 delete_repo 权限")
+        }.onSuccess {
+            _ui.update { st -> st.copy(loading = false,
+                repos = st.repos.filterNot { it.id == repo.id },
+                starredRepos = st.starredRepos.filterNot { it.id == repo.id },
+                selectedRepo = st.selectedRepo?.takeIf { it.id != repo.id },
+                error = "已删除 ${repo.fullName}") }
+            loadHome()
+        }.onFailure { e -> _ui.update { it.copy(loading = false) }; err(e) }
+    }
+
     // ---- 仓库详情 ----
     /** 支持粘贴 https://github.com/owner/repo（含 tree/blob 子路径、.git、末尾斜杠）直接打开仓库。 */
     fun openRepoByUrl(url: String, onOpened: () -> Unit = {}) {

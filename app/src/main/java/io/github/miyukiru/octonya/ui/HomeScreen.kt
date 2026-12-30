@@ -1,6 +1,8 @@
 package io.github.miyukiru.octonya.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -16,6 +18,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -23,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.github.miyukiru.octonya.data.MainViewModel
+import io.github.miyukiru.octonya.data.Repo
 import io.github.miyukiru.octonya.data.UiState
 import io.github.miyukiru.octonya.ui.components.M3EIconGlyph
 import io.github.miyukiru.octonya.ui.shell.ShellButton
@@ -37,6 +44,14 @@ import io.github.miyukiru.octonya.ui.shell.ShellTopBar
 @Composable
 fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
     val u = state.user
+    // 长按菜单与二次验证弹层：两层不叠加，返回键先关确认再关菜单
+    var pressed by remember { mutableStateOf<Repo?>(null) }
+    var confirm by remember { mutableStateOf<Pair<Repo, RepoManageAction>?>(null) }
+    BackHandler(enabled = pressed != null || confirm != null) {
+        if (confirm != null) confirm = null else pressed = null
+    }
+
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)) {
         item {
@@ -97,9 +112,26 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                     subtitle = repo.description?.takeIf { it.isNotBlank() } ?: repo.fullName,
                     glyph = M3EIconGlyph.FOLDER,
                     trailing = "★ ${repo.stars}",
-                    onClick = { vm.openRepo(repo); nav("repo") })
+                    onClick = { vm.openRepo(repo); nav("repo") },
+                    onLongClick = { pressed = repo })
             }
             Spacer(Modifier.height(2.dp))
         }
+    }
+    // 弹层放在内容层之后绘制，保证完全覆盖、底层文字不透视重叠
+    pressed?.let { r ->
+        RepoManageSheet(r, onDismiss = { pressed = null },
+            onAction = { a -> pressed = null; confirm = r to a })
+    }
+    confirm?.let { (r, a) ->
+        RepoConfirmSheet(r, a, onDismiss = { confirm = null }, onConfirmed = {
+            confirm = null
+            when (a) {
+                RepoManageAction.PUBLIC -> vm.setRepoVisibility(r, false)
+                RepoManageAction.PRIVATE -> vm.setRepoVisibility(r, true)
+                RepoManageAction.DELETE -> vm.deleteRepo(r)
+            }
+        })
+    }
     }
 }

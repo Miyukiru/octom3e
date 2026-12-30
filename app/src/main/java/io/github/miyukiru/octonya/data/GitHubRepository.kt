@@ -49,6 +49,10 @@ class GitHubRepository {
     suspend fun createRepo(name: String, desc: String, private: Boolean) =
         api.createRepo(mapOf("name" to name, "description" to desc,
             "private" to private, "auto_init" to true))
+    /** 调整仓库可见性，返回更新后的 Repo 便于本地列表即时同步。 */
+    suspend fun setRepoVisibility(o: String, r: String, private: Boolean): Repo =
+        api.setRepoVisibility(o, r, mapOf("private" to private))
+    suspend fun deleteRepo(o: String, r: String) = api.deleteRepo(o, r)
     suspend fun putFile(o: String, r: String, path: String, message: String, base64: String, branch: String) =
         api.putFile(o, r, path, mapOf("message" to message, "content" to base64, "branch" to branch))
     suspend fun subject(url: String): com.google.gson.JsonObject? =

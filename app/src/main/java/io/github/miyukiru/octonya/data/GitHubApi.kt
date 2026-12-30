@@ -52,6 +52,13 @@ interface GitHubApi {
     /** 在当前用户名下新建仓库。 */
     @POST("user/repos") suspend fun createRepo(
         @Body body: Map<String, @JvmSuppressWildcards Any>): Repo
+    /** 修改仓库可见性（private=true 私密 / false 公开），需 repo 或 delete_repo 权限。 */
+    @PATCH("repos/{owner}/{repo}") suspend fun setRepoVisibility(
+        @Path("owner") o: String, @Path("repo") r: String,
+        @Body body: Map<String, @JvmSuppressWildcards Any>): Repo
+    /** 删除仓库：GitHub 要求 delete_repo scope 或相应细粒度权限。 */
+    @DELETE("repos/{owner}/{repo}") suspend fun deleteRepo(
+        @Path("owner") o: String, @Path("repo") r: String): retrofit2.Response<Unit>
     /** Contents API 单文件提交（创建或更新），content 为 base64。 */
     @PUT("repos/{owner}/{repo}/contents/{path}") suspend fun putFile(
         @Path("owner") o: String, @Path("repo") r: String,

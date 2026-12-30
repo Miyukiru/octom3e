@@ -21,7 +21,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -135,6 +137,7 @@ fun ShellSectionLabel(text: String, modifier: Modifier = Modifier, trailing: Str
 }
 
 /** 紧凑列表行：36dp 圆形图标容器 + 两行文字 + 尾部信息，行高固定节奏。 */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ShellListRow(
     title: String,
@@ -142,11 +145,17 @@ fun ShellListRow(
     subtitle: String? = null,
     glyph: M3EIconGlyph? = null,
     trailing: String? = null,
-    onClick: (() -> Unit)? = null
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null
 ) {
     Row(modifier.fillMaxWidth().padding(horizontal = 16.dp)
         .clip(MaterialTheme.shapes.small)
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .then(when {
+            onLongClick != null -> Modifier.combinedClickable(
+                onClick = onClick ?: {}, onLongClick = onLongClick)
+            onClick != null -> Modifier.clickable(onClick = onClick)
+            else -> Modifier
+        })
         .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         if (glyph != null) {

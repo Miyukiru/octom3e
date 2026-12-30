@@ -255,3 +255,10 @@ GitHub Actions 在 ubuntu-latest 装 JDK 17 / Gradle 8.7 / Android SDK 34，现�
 - **Fork 标准术语**：设置页「Fork 术语」可选 **复刻（默认）/ 派生 / Fork**，影响列表标题、分区标签、按钮文案、空态提示与派生来源文案；`forkOfRepo` 结构化状态替代文案推断，刷新派生列表不再误判。
 - **复刻项目的 Issues 与讨论**：GitHub 默认关闭 fork 仓库 Issues（API 410），现在自动从 `parent` 原仓库读取 Issues 并在界面标明来源；提供「讨论 Discussions」应用内网页入口、「打开原仓库」入口，Issue 点击也改为应用内网页会话，便于参与讨论。
 - **Star 刷新**：`toggleStar` 成功后本地主页/搜索/详情/收藏列表的 star 计数即时 ±1，「我的收藏」页进入时自动向服务端同步一次；配合已有的 `/user/starred` 权威集合与 pending 乐观项保护。
+
+### 主页仓库长按管理（版本 1.261230.17 保持不变）
+
+- **长按项目行**：`ShellListRow` 增加 `onLongClick`（`combinedClickable`），主页仓库列表长按弹出「仓库管理」弹层，显示当前可见性。
+- **三个选项**：设为公开仓库 / 设为私密仓库 / 删除仓库，统一放进一个分组框内逐行分隔，矢量图标，底部统一「取消」格。
+- **高危操作二次验证**：所有选项都不直接执行，先关菜单再弹「二次验证 · xxx」确认弹层，列出目标仓库、风险说明与权限要求（repo / delete_repo）；删除仓库还需手动输入仓库名才解锁「确认删除」，取消与返回键均可随时退出。
+- **接口**：`PATCH /repos/{owner}/{repo}` 改 private 并回填更新后的 Repo 到本地列表/详情；`DELETE /repos/{owner}/{repo}` 成功后移除本地仓库、收藏并刷新主页，HTTP 非 2xx 会提示权限不足。

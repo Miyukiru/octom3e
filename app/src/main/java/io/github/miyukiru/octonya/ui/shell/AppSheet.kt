@@ -138,20 +138,26 @@ fun AppSheet(
  * 每格都是「矢量图标 + 文字」同一风格，无实心/描边差异、无嵌套椭圆框。
  */
 @Composable
-fun SheetActionRow(actions: List<Triple<String, M3EIconGlyph, () -> Unit>>) {
+fun SheetActionRow(
+    actions: List<Triple<String, M3EIconGlyph, () -> Unit>>,
+    /** 按位置控制是否可点（用于高危操作的二次验证门槛），默认全部可用。 */
+    enabled: (Int) -> Boolean = { true }
+) {
     ShellGroup {
         Row(Modifier.fillMaxWidth().height(48.dp)) {
             actions.forEachIndexed { i, (label, glyph, onClick) ->
                 if (i > 0) Box(Modifier.width(1.dp).height(48.dp).background(Hairline))
-                Row(Modifier.weight(1f).fillMaxHeight().clickable(onClick = onClick),
+                val on = enabled(i)
+                Row(Modifier.weight(1f).fillMaxHeight()
+                    .clickable(enabled = on, onClick = onClick),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
                     M3EIcon(glyph, size = M3EIconSize.INLINE,
-                        tint = MaterialTheme.colorScheme.primary)
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = if (on) 1f else 0.38f))
                     Spacer(Modifier.width(8.dp))
                     Text(label, style = MaterialTheme.typography.labelMedium,
                         maxLines = 1,
-                        color = MaterialTheme.colorScheme.onSurface)
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (on) 1f else 0.38f))
                 }
             }
         }
