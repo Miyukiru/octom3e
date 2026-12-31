@@ -667,4 +667,4 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(runLogs = text ?: "日志暂不可用（GitHub 返回压缩包格式），请在网页查看完整日志。") }
         }
     }
-
+}

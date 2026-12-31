@@ -183,8 +183,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                             val dir = state.readmePath.substringBeforeLast('/', "")
                                 .takeIf { it.isNotBlank() }?.let { "$it/" }.orEmpty()
                             MarkdownView(state.readme,
-                                imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/$dir",
-                                settings = state.settings)
+                                imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/$dir")
                         }
                     }
                 }
@@ -255,7 +254,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                             // Release 说明同样走结构化 Markdown 渲染（含表格），不再用纯文本
-                            MarkdownView(r.body.orEmpty(), settings = state.settings)
+                            MarkdownView(r.body.orEmpty())
                             // 一个分组框、逐行统一风格：不再拆成实心胶囊 + 两枚描边椭圆框
                             val ops = buildList {
                                 r.assets.forEach { a ->

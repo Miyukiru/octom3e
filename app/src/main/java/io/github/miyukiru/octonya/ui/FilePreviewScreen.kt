@@ -45,7 +45,7 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, 
     if (rendered && isMarkdown) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ShellButton("返回代码预览", { rendered = false }, glyph = M3EIconGlyph.ARROW_BACK)
-            MarkdownView(text, settings = state.settings)
+            MarkdownView(text)
         }
         return
     }

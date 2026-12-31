@@ -52,10 +52,3 @@ object ImagePipelines {
     fun imageUrl(raw: String, imageBase: String, settings: io.github.miyukiru.octonya.data.AppSettings): String =
         mirrorUrl(resolveReadmeImageUrl(raw, imageBase), settings)
 }
-
-/** 已解析 Typeface 的 LRU：同一字体文件重复打开不再重新解析三万 CJK 字形。 */
-object FontCache {
-    private val map = object : android.util.LruCache<String, android.graphics.Typeface>(6) {}
-    fun get(key: String): android.graphics.Typeface? = map.get(key)
-    fun put(key: String, tf: android.graphics.Typeface) { map.put(key, tf) }
-}
