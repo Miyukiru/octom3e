@@ -90,6 +90,8 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                         else MaterialTheme.colorScheme.onSurface)
                     Spacer(Modifier.size(6.dp))
                     ShellIconButton(M3EIconGlyph.CALL_MERGE) { vm.forkRepo(repo) }
+                    Spacer(Modifier.size(6.dp))
+                    ShellIconButton(M3EIconGlyph.PLAY_ARROW) { vm.openActions(); nav("actions") }
                     // 复刻仓库的 Issues / 讨论归原仓库：顶栏直接给一个参与讨论入口
                     state.issuesFromParent?.let { p ->
                         Spacer(Modifier.size(6.dp))
@@ -181,7 +183,8 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                             val dir = state.readmePath.substringBeforeLast('/', "")
                                 .takeIf { it.isNotBlank() }?.let { "$it/" }.orEmpty()
                             MarkdownView(state.readme,
-                                imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/$dir")
+                                imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/$dir",
+                                settings = state.settings)
                         }
                     }
                 }
@@ -252,7 +255,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                             // Release 说明同样走结构化 Markdown 渲染（含表格），不再用纯文本
-                            MarkdownView(r.body.orEmpty())
+                            MarkdownView(r.body.orEmpty(), settings = state.settings)
                             // 一个分组框、逐行统一风格：不再拆成实心胶囊 + 两枚描边椭圆框
                             val ops = buildList {
                                 r.assets.forEach { a ->

@@ -99,6 +99,11 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                 }
             }
         }
+        item {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                ContributionGraph(u?.login.orEmpty())
+            }
+        }
         item { ShellSectionLabel("我的仓库", trailing = "${state.repos.size} 个") }
         if (state.repos.isEmpty()) item {
             Text("暂无仓库", style = MaterialTheme.typography.bodyMedium,

@@ -26,7 +26,7 @@ import io.github.miyukiru.octonya.util.highlightCode
 
 /** IDE 风格全屏代码预览：标签栏 + 行号槽 + 语法高亮 + 状态栏。 */
 @Composable
-fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
+fun FilePreviewScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, back: () -> Unit) {
     val ctx = LocalContext.current
     val palette = LocalSyntaxPalette.current
     val clip = LocalClipboardManager.current
@@ -45,7 +45,7 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
     if (rendered && isMarkdown) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             ShellButton("返回代码预览", { rendered = false }, glyph = M3EIconGlyph.ARROW_BACK)
-            MarkdownView(text)
+            MarkdownView(text, settings = state.settings)
         }
         return
     }
@@ -69,6 +69,9 @@ fun FilePreviewScreen(vm: MainViewModel, state: UiState, back: () -> Unit) {
         actions = {
             if (isMarkdown) {
                 ShellButton("渲染", { rendered = true }, filled = false, glyph = M3EIconGlyph.DESCRIPTION)
+            }
+            ShellIconButton(M3EIconGlyph.EDIT) {
+                vm.openEditor(state.filePath); nav("editor")
             }
             ShellIconButton(M3EIconGlyph.CONTENT_COPY) {
                 clip.setText(AnnotatedString(text))

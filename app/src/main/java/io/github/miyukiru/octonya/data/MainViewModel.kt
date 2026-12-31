@@ -44,7 +44,13 @@ data class UiState(
     val forkList: List<Repo> = emptyList(), val forkTitle: String = "复刻",
     val forkLoading: Boolean = false, val forkOfRepo: String? = null,
     val issuesFromParent: String? = null,
-    val repoTab: Int = 0
+    val repoTab: Int = 0,
+    // App 内代码编辑器 + GitHub Actions
+    val editorPath: String = "", val editorText: String = "", val editorSha: String = "",
+    val editorMessage: String = "", val editorSaving: Boolean = false,
+    val actionsRepo: String = "", val workflows: List<Workflow> = emptyList(),
+    val runs: List<WorkflowRun> = emptyList(), val runJobs: List<ActionJob> = emptyList(),
+    val runLogs: String? = null, val actionsLoading: Boolean = false
 )
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
@@ -157,6 +163,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setDiffWrap(v: Boolean) = viewModelScope.launch { store.setDiffWrap(v) }
     fun setForkTerm(v: String) = viewModelScope.launch { store.setForkTerm(v) }
     fun setMarkdownEngine(v: String) = viewModelScope.launch { store.setMarkdownEngine(v) }
+    fun addSearchHistory(q: String) = viewModelScope.launch { store.addSearchHistory(q) }
+    fun clearSearchHistory() = viewModelScope.launch { store.clearSearchHistory() }
     fun setMirrorCustom(v: String) = viewModelScope.launch { store.setMirrorCustom(v) }
     fun dismissAbout() = viewModelScope.launch {
         store.setAboutShown(true); _ui.update { it.copy(showAbout = false) }
@@ -557,4 +565,106 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(diffFiles = f) }
         }
     }
-}
+
+    // ---- App 内代码编辑器 + 云端编译闭环 ----
+    /** 打开可写编辑器：读文件内容与 sha（更新已有文件必须带 sha）。 */
+    fun openEditor(path: String) {
+        val repo = _ui.value.selectedRepo ?: return
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        _ui.update { it.copy(editorPath = path, editorText = "", editorSha = "",
+            editorMessage = "Update ${path.substringAfterLast('/')}") }
+        viewModelScope.launch {
+            val c = api.fileWithSha(o, repo.name, path, repo.defaultBranch)
+            val text = c?.let {
+                if (it.encoding == "base64") runCatching {
+                    String(android.util.Base64.decode(it.content.replace("\n", ""),
+                        android.util.Base64.DEFAULT)) }.getOrNull() else it.content
+            } ?: ""
+            _ui.update { it.copy(editorText = text, editorSha = c?.sha.orEmpty()) }
+        }
+    }
+    fun onEditorText(v: String) = _ui.update { it.copy(editorText = v) }
+    fun onEditorMessage(v: String) = _ui.update { it.copy(editorMessage = v) }
+    /** 提交到 Contents API；若仓库有 Actions 工作流，提交本身即触发云端编译。 */
+    fun saveEditor() {
+        val st = _ui.value
+        val repo = st.selectedRepo ?: return
+        if (st.editorPath.isBlank()) return
+        val o = repo.owner.login.ifBlank { repo.fullName.substringBefore('/') }
+        _ui.update { it.copy(editorSaving = true) }
+        viewModelScope.launch {
+            val b64 = android.util.Base64.encodeToString(
+                st.editorText.toByteArray(), android.util.Base64.NO_WRAP)
+            val r = runCatching {
+                api.putFile(o, repo.name, st.editorPath,
+                    st.editorMessage.ifBlank { "Update ${st.editorPath.substringAfterLast('/')}" },
+                    b64, repo.defaultBranch, st.editorSha.ifBlank { null })
+            }.getOrNull()
+            val ok = r?.isSuccessful == true
+            api.fileWithSha(o, repo.name, st.editorPath, repo.defaultBranch)?.let { c ->
+                _ui.update { it.copy(editorSha = c.sha) }
+            }
+            _ui.update { it.copy(editorSaving = false,
+                error = if (ok) null else "提交失败：请检查令牌是否有 repo 写权限") }
+            if (ok) loadActions(repo.fullName)
+        }
+    }
+
+    /** 打开 Actions 页：工作流列表 + 最近运行记录。 */
+    fun openActions() {
+        val repo = _ui.value.selectedRepo ?: return
+        loadActions(repo.fullName)
+    }
+    private fun loadActions(fullName: String) {
+        val o = fullName.substringBefore('/'); val r = fullName.substringAfter('/')
+        _ui.update { it.copy(actionsRepo = fullName, actionsLoading = true,
+            workflows = emptyList(), runs = emptyList(), runJobs = emptyList(), runLogs = null) }
+        viewModelScope.launch {
+            val wf = api.workflows(o, r)
+            val rs = api.workflowRuns(o, r)
+            _ui.update { it.copy(workflows = wf, runs = rs, actionsLoading = false) }
+        }
+    }
+    /** workflow_dispatch 手动触发一次云端构建。 */
+    fun triggerWorkflow(id: Long) {
+        val full = _ui.value.actionsRepo
+        if (full.isBlank()) return
+        val o = full.substringBefore('/'); val r = full.substringAfter('/')
+        val ref = _ui.value.selectedRepo?.defaultBranch ?: "main"
+        _ui.update { it.copy(actionsLoading = true) }
+        viewModelScope.launch {
+            val ok = api.dispatchWorkflow(o, r, id, ref)
+            delay(1200)
+            val rs = api.workflowRuns(o, r)
+            _ui.update { it.copy(runs = rs, actionsLoading = false,
+                error = if (ok) null else "触发失败：工作流需启用 workflow_dispatch 且令牌有 actions 写权限") }
+        }
+    }
+    fun refreshRuns() {
+        val full = _ui.value.actionsRepo
+        if (full.isBlank()) return
+        viewModelScope.launch {
+            val rs = api.workflowRuns(full.substringBefore('/'), full.substringAfter('/'))
+            _ui.update { it.copy(runs = rs) }
+        }
+    }
+    /** 展开某次运行的作业，并自动取第一个作业的日志。 */
+    fun openRun(runId: Long) {
+        val full = _ui.value.actionsRepo
+        if (full.isBlank()) return
+        val o = full.substringBefore('/'); val r = full.substringAfter('/')
+        viewModelScope.launch {
+            val jobs = api.runJobs(o, r, runId)
+            _ui.update { it.copy(runJobs = jobs, runLogs = null) }
+            jobs.firstOrNull()?.let { viewJobLogs(it.id) }
+        }
+    }
+    fun viewJobLogs(jobId: Long) {
+        val full = _ui.value.actionsRepo
+        if (full.isBlank()) return
+        viewModelScope.launch {
+            val text = api.jobLogs(full.substringBefore('/'), full.substringAfter('/'), jobId)
+            _ui.update { it.copy(runLogs = text ?: "日志暂不可用（GitHub 返回压缩包格式），请在网页查看完整日志。") }
+        }
+    }
+

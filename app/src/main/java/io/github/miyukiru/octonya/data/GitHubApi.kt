@@ -85,6 +85,19 @@ interface GitHubApi {
                                                               @Query("per_page") n: Int = 100): List<User>
     @GET("users/{user}/following") suspend fun userFollowing(@Path("user") user: String,
                                                               @Query("per_page") n: Int = 100): List<User>
+    /** Actions：工作流列表、手动触发、运行记录与作业。 */
+    @GET("repos/{owner}/{repo}/actions/workflows")
+    suspend fun workflows(@Path("owner") o: String, @Path("repo") r: String): WorkflowList
+    @POST("repos/{owner}/{repo}/actions/workflows/{id}/dispatches")
+    suspend fun dispatchWorkflow(@Path("owner") o: String, @Path("repo") r: String,
+                                 @Path("id") id: Long,
+                                 @Body body: Map<String, @JvmSuppressWildcards Any>): retrofit2.Response<Unit>
+    @GET("repos/{owner}/{repo}/actions/runs")
+    suspend fun workflowRuns(@Path("owner") o: String, @Path("repo") r: String,
+                             @Query("per_page") n: Int = 20): RunList
+    @GET("repos/{owner}/{repo}/actions/runs/{id}/jobs")
+    suspend fun runJobs(@Path("owner") o: String, @Path("repo") r: String,
+                        @Path("id") id: Long): JobList
     @GET("notifications") suspend fun notifications(@Query("all") all: Boolean = false,
                                                     @Query("per_page") n: Int = 50): List<Notification>
 }

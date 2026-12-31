@@ -25,7 +25,7 @@ data class Issue(val number: Int = 0, val title: String = "", val state: String 
                  @SerializedName("html_url") val htmlUrl: String = "", val user: Owner? = null)
 data class Readme(val content: String = "", val encoding: String = "", val path: String = "")
 data class Content(val name: String = "", val path: String = "", val type: String = "",
-                   val size: Long = 0, val content: String = "", val encoding: String = "",
+                   val sha: String = "", val size: Long = 0, val content: String = "", val encoding: String = "",
                    @SerializedName("download_url") val downloadUrl: String? = null,
                    @SerializedName("html_url") val htmlUrl: String = "")
 data class Tree(val tree: List<TreeItem> = emptyList(), val truncated: Boolean = false)
@@ -69,3 +69,17 @@ data class StarredEntry(
     @SerializedName("starred_at") val starredAt: String? = null,
     val repo: Repo = Repo()
 )
+
+/** GitHub Actions 工作流与运行记录。 */
+data class WorkflowList(val workflows: List<Workflow> = emptyList())
+data class Workflow(val id: Long = 0, val name: String = "", val state: String = "",
+                    val path: String = "")
+data class RunList(@SerializedName("workflow_runs") val workflowRuns: List<WorkflowRun> = emptyList())
+data class WorkflowRun(val id: Long = 0, val name: String = "", val status: String = "",
+                       val conclusion: String? = null, val event: String = "",
+                       @SerializedName("html_url") val htmlUrl: String = "",
+                       @SerializedName("created_at") val createdAt: String = "",
+                       @SerializedName("head_branch") val headBranch: String = "")
+data class JobList(val jobs: List<ActionJob> = emptyList())
+data class ActionJob(val id: Long = 0, val name: String = "", val status: String = "",
+                     val conclusion: String? = null)

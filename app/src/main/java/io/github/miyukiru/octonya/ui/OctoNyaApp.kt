@@ -16,6 +16,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -72,6 +76,8 @@ fun OctoNyaApp(vm: MainViewModel) {
     val ctx = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     var route by remember { mutableStateOf("home") }
+    // 宽屏双栏时左栏常驻的主 tab；窄屏不用
+    var mainTabRoute by remember { mutableStateOf("home") }
     // 导航方向：1=前进（新页从右滑入）、-1=返回（旧页向右退出）、0=同级切换（纯淡入）
     var direction by remember { mutableStateOf(0) }
     val stack = remember { mutableListOf<String>() }
@@ -140,7 +146,23 @@ fun OctoNyaApp(vm: MainViewModel) {
             val mainTab = TABS.any { it.route == route }
             val fullScreen = route == "file" || route == "diff"
 
-            Box(Modifier.fillMaxSize()) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val wide = maxWidth >= 600.dp
+                if (wide && !fullScreen) {
+                    // 平板 / 横屏：左栏主 tab + 右栏详情，Dock 保持居中悬浮
+                    Row(Modifier.fillMaxSize().padding(bottom = 76.dp)) {
+                        Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                            PageContent(mainTabRoute, vm, state, ::nav, ::back)
+                        }
+                        Box(Modifier.weight(0.58f).fillMaxHeight()) {
+                            if (route != mainTabRoute) {
+                                AnimatedContent(targetState = route, label = "detail",
+                                    transitionSpec = { fadeIn(PageMotion.fade) togetherWith fadeOut(PageMotion.fade) }
+                                ) { r -> PageContent(r, vm, state, ::nav, ::back) }
+                            } else WidePaneHint()
+                        }
+                    }
+                } else {
                 Box(Modifier.fillMaxSize().padding(bottom = if (mainTab && !fullScreen) 76.dp else 0.dp)) {
                     AnimatedContent(
                         targetState = PageKey(route, direction),
@@ -162,40 +184,28 @@ fun OctoNyaApp(vm: MainViewModel) {
                                         scaleOut(targetScale = if (level) 1f else 0.995f,
                                             animationSpec = PageMotion.soft))
 
-                        }) { key ->
-                        when (key.route) {
-                            "home" -> HomeScreen(vm, state, ::nav)
-                            "search" -> SearchScreen(vm, state, ::nav)
-                            "notifications" -> NotificationsScreen(vm, state, ::nav)
-                            "settings" -> SettingsScreen(vm, state, ::nav)
-                            "starred" -> StarredScreen(vm, state, ::nav, ::back)
-                            "forks" -> ForksScreen(vm, state, ::nav, ::back)
-                            "follow" -> FollowListScreen(vm, state, ::back)
-                            "publish" -> PublishScreen(vm, state, ::back)
-                            "repo" -> RepoDetailScreen(vm, state, ::nav, ::back)
-                            "file" -> FilePreviewScreen(vm, state, ::back)
-                            "diff" -> DiffScreen(vm, state, ::back)
-                            "notification" -> NotificationDetailScreen(vm, state, ::nav, ::back)
-                            "profile" -> ProfileEditScreen(vm, state, ::nav, ::back)
-                        }
-                    }
+                        }) { key -> PageContent(key.route, vm, state, ::nav, ::back) }
                 }
-                if (mainTab) {
+                }
+                if (mainTab || (wide && !fullScreen)) {
+                    val dockRoute = if (wide) mainTabRoute else route
                     ShellDock(count = TABS.size,
-                        selected = TABS.indexOfFirst { it.route == route }.coerceAtLeast(0),
+                        selected = TABS.indexOfFirst { it.route == dockRoute }.coerceAtLeast(0),
                         onSelect = { i ->
                             val tab = TABS[i]
-                            stack.clear(); direction = 0; route = tab.route
+                            stack.clear(); direction = 0; route = tab.route; mainTabRoute = tab.route
                         },
                         modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp)) { i ->
                         val tab = TABS[i]
-                        ShellDockItem(selected = route == tab.route, glyph = tab.glyph,
-                            label = tab.label) { stack.clear(); direction = 0; route = tab.route }
+                        ShellDockItem(selected = dockRoute == tab.route, glyph = tab.glyph,
+                            label = tab.label) {
+                            stack.clear(); direction = 0; route = tab.route; mainTabRoute = tab.route
+                        }
                     }
                 }
                 SnackbarHost(snackbar,
                     modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(bottom = if (mainTab) 88.dp else 16.dp)) {
+                        .padding(bottom = if (mainTab || (wide && !fullScreen)) 88.dp else 16.dp)) {
                     M3ESnackbar(it.visuals.message) }
             }
         }
@@ -232,4 +242,48 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/** 页面路由表：窄屏单栏与宽屏双栏共用，避免两处 when 分叉。 */
+@Composable
+private fun PageContent(route: String, vm: MainViewModel,
+                        state: io.github.miyukiru.octonya.data.UiState,
+                        nav: (String) -> Unit, back: () -> Unit) {
+    when (route) {
+        "home" -> HomeScreen(vm, state, nav)
+        "search" -> SearchScreen(vm, state, nav)
+        "notifications" -> NotificationsScreen(vm, state, nav)
+        "settings" -> SettingsScreen(vm, state, nav)
+        "starred" -> StarredScreen(vm, state, nav, back)
+        "forks" -> ForksScreen(vm, state, nav, back)
+        "follow" -> FollowListScreen(vm, state, back)
+        "publish" -> PublishScreen(vm, state, back)
+        "repo" -> RepoDetailScreen(vm, state, nav, back)
+        "file" -> FilePreviewScreen(vm, state, nav, back)
+        "diff" -> DiffScreen(vm, state, back)
+        "notification" -> NotificationDetailScreen(vm, state, nav, back)
+        "profile" -> ProfileEditScreen(vm, state, nav, back)
+        "editor" -> IdeEditorScreen(vm, state, back)
+        "actions" -> ActionsScreen(vm, state, back)
+    }
+}
+
+/** 宽屏右栏未打开详情页时的轻量占位，避免出现空白矩形破坏视觉节奏。 */
+@Composable
+private fun WidePaneHint() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            io.github.miyukiru.octonya.ui.components.M3EIcon(
+                M3EIconGlyph.CODE,
+                size = io.github.miyukiru.octonya.ui.components.M3EIconSize.LABEL,
+                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            Spacer(Modifier.size(10.dp))
+            Text("从左侧选择一个项目",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
+            Text("详情会在这里打开",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f))
+        }
+    }
 }

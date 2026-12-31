@@ -48,7 +48,9 @@ data class AppSettings(
     val diffHunkShade: Boolean = false, val diffWrap: Boolean = true,
     val forkTerm: String = "fuke",
     // 富文本渲染引擎：commonmark（默认）/ mdr / legacy（原自研解析，可随时回退）
-    val markdownEngine: String = "commonmark"
+    val markdownEngine: String = "commonmark",
+    /** 搜索历史（最近 12 条，倒序），仅存本机。 */
+    val searchHistory: List<String> = emptyList()
 )
 
 /** Fork 标准术语：默认「复刻」，可选「派生」或纯英文 Fork。 */
@@ -99,6 +101,7 @@ class SettingsStore(private val context: Context) {
         private val DIFF_WRAP = booleanPreferencesKey("diff_wrap")
         private val FORK_TERM = stringPreferencesKey("fork_term")
         private val MARKDOWN_ENGINE = stringPreferencesKey("markdown_engine")
+        private val SEARCH_HISTORY = stringPreferencesKey("search_history")
         private val gson = Gson()
         private val accountListType = object : TypeToken<List<Account>>() {}.type
 
@@ -132,7 +135,11 @@ class SettingsStore(private val context: Context) {
             diffInlineStyle = p[DIFF_INLINE_STYLE] ?: "bg", diffHunkColor = p[DIFF_HUNK_COLOR] ?: "semantic",
             diffHunkShade = p[DIFF_HUNK_SHADE] ?: false, diffWrap = p[DIFF_WRAP] ?: true,
             forkTerm = p[FORK_TERM] ?: "fuke",
-            markdownEngine = p[MARKDOWN_ENGINE] ?: "commonmark") }
+            markdownEngine = p[MARKDOWN_ENGINE] ?: "commonmark",
+            searchHistory = runCatching {
+                gson.fromJson<List<String>>(p[SEARCH_HISTORY] ?: "",
+                    object : TypeToken<List<String>>() {}.type) ?: emptyList()
+            }.getOrDefault(emptyList())) }
 
     private suspend fun edit(block: MutablePreferences.() -> Unit) { context.ds.edit { it.block() } }
 
@@ -194,6 +201,17 @@ class SettingsStore(private val context: Context) {
     suspend fun setLightMode(v: Boolean) = edit { set(LIGHT_MODE, v) }
     suspend fun setThemeMode(v: String) = edit { set(THEME_MODE, v) }
     suspend fun setMarkdownEngine(v: String) = edit { set(MARKDOWN_ENGINE, v) }
+    /** 记录一次搜索：去重后置于首位，最多 12 条。 */
+    suspend fun addSearchHistory(q: String) = edit {
+        val cur = runCatching {
+            gson.fromJson<List<String>>(this[SEARCH_HISTORY] ?: "",
+                object : TypeToken<List<String>>() {}.type) ?: emptyList()
+        }.getOrDefault(emptyList())
+        val next = (listOf(q.trim()) + cur.filterNot { it == q.trim() })
+            .filter { it.isNotBlank() }.distinct().take(12)
+        set(SEARCH_HISTORY, gson.toJson(next))
+    }
+    suspend fun clearSearchHistory() = edit { remove(SEARCH_HISTORY) }
 }
 
 object TokenCache { @Volatile var token: String? = null }

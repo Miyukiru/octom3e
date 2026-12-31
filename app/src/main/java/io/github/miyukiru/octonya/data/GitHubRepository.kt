@@ -53,8 +53,39 @@ class GitHubRepository {
     suspend fun setRepoVisibility(o: String, r: String, private: Boolean): Repo =
         api.setRepoVisibility(o, r, mapOf("private" to private))
     suspend fun deleteRepo(o: String, r: String) = api.deleteRepo(o, r)
-    suspend fun putFile(o: String, r: String, path: String, message: String, base64: String, branch: String) =
-        api.putFile(o, r, path, mapOf("message" to message, "content" to base64, "branch" to branch))
+    suspend fun putFile(o: String, r: String, path: String, message: String, base64: String,
+                        branch: String, sha: String? = null) =
+        api.putFile(o, r, path, buildMap {
+            put("message", message); put("content", base64); put("branch", branch)
+            if (!sha.isNullOrBlank()) put("sha", sha)
+        })
+    /** 文件内容 + sha（编辑器保存时需要 sha 才能更新已有文件）。 */
+    suspend fun fileWithSha(o: String, r: String, path: String, ref: String): Content? =
+        runCatching { api.fileContent(o, r, path, ref) }.getOrNull()
+
+    suspend fun workflows(o: String, r: String): List<Workflow> =
+        runCatching { api.workflows(o, r).workflows }.getOrDefault(emptyList())
+    suspend fun workflowRuns(o: String, r: String): List<WorkflowRun> =
+        runCatching { api.workflowRuns(o, r).workflowRuns }.getOrDefault(emptyList())
+    suspend fun runJobs(o: String, r: String, id: Long): List<ActionJob> =
+        runCatching { api.runJobs(o, r, id).jobs }.getOrDefault(emptyList())
+    suspend fun dispatchWorkflow(o: String, r: String, id: Long, ref: String): Boolean =
+        runCatching { api.dispatchWorkflow(o, r, id, mapOf("ref" to ref)).isSuccessful }
+            .getOrDefault(false)
+    /** 作业日志：GitHub 返回重定向，OkHttp 跟随读取纯文本；非文本则明确失败。 */
+    suspend fun jobLogs(o: String, r: String, jobId: Long): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder()
+                .url("https://api.github.com/repos/$o/$r/actions/jobs/$jobId/logs")
+                .header("Accept", "application/vnd.github+json").build()
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) return@runCatching null
+                val ct = res.header("Content-Type", "").orEmpty()
+                if (ct.contains("zip", true) || ct.contains("application/octet", true)) null
+                else res.body?.string()?.take(200_000)
+            }
+        }.getOrNull()
+    }
     suspend fun subject(url: String): com.google.gson.JsonObject? =
         runCatching { api.subject(url) }.getOrNull()
     suspend fun starred(): List<StarredEntry> = api.starred()
