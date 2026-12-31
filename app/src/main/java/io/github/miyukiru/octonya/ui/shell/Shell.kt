@@ -242,6 +242,8 @@ fun ShellDock(
     content: @Composable (Int) -> Unit
 ) {
     val slots = count.coerceAtLeast(1)
+    // 五槽（新增「写代码」）时适度加宽，图标与文字不与玻璃胶囊挤在一起
+    val dockWidth = if (slots >= 5) 300.dp else 248.dp
     val scope = rememberCoroutineScope()
     val pos = remember { Animatable(selected.toFloat()) }
     val stretch = remember { Animatable(1f) }
@@ -272,7 +274,7 @@ fun ShellDock(
         if (!dragging) pos.animateTo(selected.toFloat(), PageMotion.soft)
     }
 
-    Surface(modifier.width(248.dp).height(56.dp)
+    Surface(modifier.width(dockWidth).height(56.dp)
         .border(1.dp, Color.White.copy(alpha = rimAlpha), MaterialTheme.shapes.full),
         shape = MaterialTheme.shapes.full,
         color = Color.Transparent,
@@ -303,7 +305,7 @@ fun ShellDock(
                     strokeWidth = 1.5f.dp.toPx())
             }
             .pointerInput(slots) {
-                val slotPx = 248.dp.toPx() / slots
+                val slotPx = dockWidth.toPx() / slots
                 fun settle() {
                     val target = lastDragPos.roundToInt().coerceIn(0, slots - 1)
                     dragging = false
@@ -332,10 +334,10 @@ fun ShellDock(
                         }
                     })
             }) {
-            // 玻璃胶囊与图标槽共用同一套「248/slots」坐标系，中心严格重合。
-            Box(Modifier.width(248.dp / slots).height(44.dp)
+            // 玻璃胶囊与图标槽共用同一套「dockWidth/slots」坐标系，中心严格重合。
+            Box(Modifier.width(dockWidth / slots).height(44.dp)
                 .align(Alignment.CenterStart)
-                .offset { IntOffset((pos.value * (248.dp.toPx() / slots)).roundToInt(), 0) }
+                .offset { IntOffset((pos.value * (dockWidth.toPx() / slots)).roundToInt(), 0) }
                 .graphicsLayer { scaleX = stretch.value; scaleY = 1f }
                 .clip(MaterialTheme.shapes.full)
                 .background(Brush.verticalGradient(listOf(

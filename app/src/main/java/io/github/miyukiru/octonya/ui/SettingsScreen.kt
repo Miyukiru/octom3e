@@ -142,6 +142,8 @@ fun SettingsScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
                 ShellGroupDivider()
                 ToggleRow("More Expressive", s.expressive, vm::setExpressive)
                 ShellGroupDivider()
+                ToggleRow("宽屏双栏布局（平板 / 横屏）", s.dualPane, vm::setDualPane)
+                ShellGroupDivider()
                 Column(Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("界面缩放", style = MaterialTheme.typography.bodyMedium,

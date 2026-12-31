@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,7 +68,8 @@ private data class PageKey(val route: String, val direction: Int)
 private data class Tab(val route: String, val label: String, val glyph: M3EIconGlyph)
 private val TABS = listOf(
     Tab("home", "我的", M3EIconGlyph.HOME), Tab("search", "搜索", M3EIconGlyph.SEARCH),
-    Tab("notifications", "通知", M3EIconGlyph.NOTIFICATIONS), Tab("settings", "设置", M3EIconGlyph.SETTINGS))
+    Tab("notifications", "通知", M3EIconGlyph.NOTIFICATIONS), Tab("settings", "设置", M3EIconGlyph.SETTINGS),
+    Tab("code", "写代码", M3EIconGlyph.EDIT))
 
 @Composable
 fun OctoNyaApp(vm: MainViewModel) {
@@ -144,17 +146,22 @@ fun OctoNyaApp(vm: MainViewModel) {
             LoginScreen(vm = vm, state = state)
         } else {
             val mainTab = TABS.any { it.route == route }
-            val fullScreen = route == "file" || route == "diff"
+            // 代码预览 / diff / 编辑器 / Actions 是全屏工作页，不进双栏
+            val fullScreen = route in setOf("file", "diff", "editor", "actions")
+            // 用 Configuration 的物理宽度判定，不受「界面缩放」改 LocalDensity 影响：
+            // 之前用 BoxWithConstraints 的 maxWidth>=600dp，小缩放会把手机误判成平板。
+            val wide = LocalConfiguration.current.screenWidthDp >= 600 && s.dualPane
+            // 只有「详情页」才进双栏；搜索/通知/设置/写代码等主 tab 一律全屏。
+            val dual = wide && !mainTab && !fullScreen
 
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val wide = maxWidth >= 600.dp
-                if (wide && !fullScreen) {
+                if (dual) {
                     // 平板 / 横屏：左栏主 tab + 右栏详情，Dock 保持居中悬浮
                     Row(Modifier.fillMaxSize().padding(bottom = 76.dp)) {
-                        Box(Modifier.weight(0.42f).fillMaxHeight()) {
+                        Box(Modifier.weight(0.40f).fillMaxHeight()) {
                             PageContent(mainTabRoute, vm, state, ::nav, ::back)
                         }
-                        Box(Modifier.weight(0.58f).fillMaxHeight()) {
+                        Box(Modifier.weight(0.60f).fillMaxHeight()) {
                             if (route != mainTabRoute) {
                                 AnimatedContent(targetState = route, label = "detail",
                                     transitionSpec = { fadeIn(PageMotion.fade) togetherWith fadeOut(PageMotion.fade) }
@@ -187,8 +194,8 @@ fun OctoNyaApp(vm: MainViewModel) {
                         }) { key -> PageContent(key.route, vm, state, ::nav, ::back) }
                 }
                 }
-                if (mainTab || (wide && !fullScreen)) {
-                    val dockRoute = if (wide) mainTabRoute else route
+                if (mainTab || dual) {
+                    val dockRoute = if (dual) mainTabRoute else route
                     ShellDock(count = TABS.size,
                         selected = TABS.indexOfFirst { it.route == dockRoute }.coerceAtLeast(0),
                         onSelect = { i ->
@@ -205,7 +212,7 @@ fun OctoNyaApp(vm: MainViewModel) {
                 }
                 SnackbarHost(snackbar,
                     modifier = Modifier.align(Alignment.BottomCenter)
-                        .padding(bottom = if (mainTab || (wide && !fullScreen)) 88.dp else 16.dp)) {
+                        .padding(bottom = if (mainTab || dual) 88.dp else 16.dp)) {
                     M3ESnackbar(it.visuals.message) }
             }
         }
@@ -265,6 +272,7 @@ private fun PageContent(route: String, vm: MainViewModel,
         "profile" -> ProfileEditScreen(vm, state, nav, back)
         "editor" -> IdeEditorScreen(vm, state, back)
         "actions" -> ActionsScreen(vm, state, back)
+        "code" -> CodeWorkspaceScreen(vm, state, nav)
     }
 }
 

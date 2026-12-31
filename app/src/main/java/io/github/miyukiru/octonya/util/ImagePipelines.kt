@@ -38,10 +38,15 @@ object ImagePipelines {
         }.getOrNull()
     }
 
-    /** 抓取文本（贡献图 SVG 片段等），复用同一连接池。 */
-    suspend fun fetchText(url: String): String? = withContext(Dispatchers.IO) {
+    /** 抓取文本（贡献图 HTML 片段等），复用同一连接池；GitHub 网页需浏览器 UA。 */
+    suspend fun fetchText(url: String, browser: Boolean = false): String? = withContext(Dispatchers.IO) {
         runCatching {
-            val req = Request.Builder().url(url).header("User-Agent", "OctoNya/1.0").build()
+            val req = Request.Builder().url(url)
+                .header("User-Agent", if (browser)
+                    "Mozilla/5.0 (Linux; Android 10; Mobile) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+                    else "OctoNya/1.0")
+                .apply { if (browser) header("Accept", "text/html,application/xhtml+xml") }
+                .build()
             http.newCall(req).execute().use { r ->
                 if (!r.isSuccessful) null else r.body?.string()
             }

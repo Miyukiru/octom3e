@@ -169,7 +169,11 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                 item { ShellSectionLabel("README",
                     trailing = if (state.readmeVariants.size > 1) "${state.readmeVariants.size} 种语言" else null) }
                 item {
-                    Column(Modifier.padding(horizontal = 20.dp)) {
+                    // 宽屏双栏时右栏较窄：按实际可用宽度收紧左右边距，
+                    // 避免 README 文字/图片被挤成窄条、表格与徽章换行错乱。
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                    val pad = if (maxWidth < 420.dp) 10.dp else 20.dp
+                    Column(Modifier.padding(horizontal = pad)) {
                         if (state.readmeVariants.size > 1) {
                             ReadmeLanguageRow(state.readmeVariants,
                                 state.readmePath.ifBlank { state.readmeVariants.first() },
@@ -185,6 +189,7 @@ fun RepoDetailScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit, b
                             MarkdownView(state.readme,
                                 imageBase = "https://raw.githubusercontent.com/${repo.fullName}/${repo.defaultBranch}/$dir")
                         }
+                    }
                     }
                 }
             }

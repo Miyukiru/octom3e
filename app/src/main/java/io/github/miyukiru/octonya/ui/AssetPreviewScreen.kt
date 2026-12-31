@@ -53,6 +53,7 @@ import io.github.miyukiru.octonya.util.downloadWithMirror
 import io.github.miyukiru.octonya.util.FontCache
 import io.github.miyukiru.octonya.util.AppImageLoader
 import io.github.miyukiru.octonya.util.saveImageToGallery
+import io.github.miyukiru.octonya.util.mirrorUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
@@ -204,10 +205,23 @@ private fun FontAssetPreview(url: String, name: String, state: UiState, back: ()
     }
     var typeface by remember(url) { mutableStateOf<Typeface?>(null) }
     var failed by remember(url) { mutableStateOf(false) }
-    LaunchedEffect(url) {
+    var progress by remember(url) { mutableStateOf("正在加载字体…") }
+    var attempt by remember(url) { mutableStateOf(0) }
+    // 弱网下 raw.githubusercontent.com 常超时：github.com/raw 与用户镜像作为后备，
+    // 字体缓存自身支持 Range 断点续传，不会每次从头下 20MB。
+    val candidates = remember(url, state.settings.mirrorId, state.settings.mirrorCustom) {
+        val out = mutableListOf<String>()
+        val m = mirrorUrl(url, state.settings)
+        if (m != url) out += m
+        val mm = Regex("raw.githubusercontent.com/([^/]+)/([^/]+)/([^/]+)/(.+)").find(url)
+        if (mm != null) out += "https://github.com/${mm.groupValues[1]}/${mm.groupValues[2]}" +
+            "/raw/${mm.groupValues[3]}/${mm.groupValues[4]}"
+        out
+    }
+    LaunchedEffect(url, attempt) {
         if (!native) return@LaunchedEffect
-        // 磁盘 + LRU 命中复用，Typeface 解析在 IO 线程，不再每次重下 26MB 字体
-        typeface = FontCache.load(ctx, url, name)
+        failed = false; progress = "正在加载字体…"
+        typeface = FontCache.load(ctx, url, name, candidates) { progress = it }
         failed = typeface == null
     }
     Column(Modifier.fillMaxSize()) {
@@ -217,6 +231,8 @@ private fun FontAssetPreview(url: String, name: String, state: UiState, back: ()
                 ShellIconButton(if (editing) M3EIconGlyph.CHECK else M3EIconGlyph.EDIT) {
                     editing = !editing
                 }
+                Spacer(Modifier.size(6.dp))
+                if (failed) ShellIconButton(M3EIconGlyph.REFRESH) { attempt++ }
                 Spacer(Modifier.size(6.dp))
                 ShellIconButton(M3EIconGlyph.DOWNLOAD) {
                     downloadWithMirror(ctx, state.settings, url)
@@ -267,10 +283,15 @@ private fun FontAssetPreview(url: String, name: String, state: UiState, back: ()
                             "$name 是 Web 字体（WOFF/WOFF2），Android 原生 Typeface 无法直接渲染；可点右上角下载后用系统字体工具查看。",
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
-                        failed -> Text("字体加载失败，请检查网络或文件是否完整。",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error)
-                        typeface == null -> Text("正在加载字体…",
+                        failed -> Column {
+                            Text("字体加载失败，请检查网络或开启下载镜像后点右上角重试。",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error)
+                            Spacer(Modifier.height(4.dp))
+                            Text(progress, style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+                        }
+                        typeface == null -> Text(progress,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
                         else -> FontSampleText(sample, FontFamily(typeface!!))

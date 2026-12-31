@@ -101,7 +101,7 @@ fun HomeScreen(vm: MainViewModel, state: UiState, nav: (String) -> Unit) {
         }
         item {
             Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
-                ContributionGraph(u?.login.orEmpty())
+                ContributionGraph(u?.login.orEmpty(), state.settings)
             }
         }
         item { ShellSectionLabel("我的仓库", trailing = "${state.repos.size} 个") }

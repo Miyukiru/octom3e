@@ -50,7 +50,9 @@ data class AppSettings(
     // 富文本渲染引擎：commonmark（默认）/ mdr / legacy（原自研解析，可随时回退）
     val markdownEngine: String = "commonmark",
     /** 搜索历史（最近 12 条，倒序），仅存本机。 */
-    val searchHistory: List<String> = emptyList()
+    val searchHistory: List<String> = emptyList(),
+    /** 宽屏（>=600dp）双栏布局；关掉即回到原来的单栏全屏 UI。 */
+    val dualPane: Boolean = true
 )
 
 /** Fork 标准术语：默认「复刻」，可选「派生」或纯英文 Fork。 */
@@ -102,6 +104,7 @@ class SettingsStore(private val context: Context) {
         private val FORK_TERM = stringPreferencesKey("fork_term")
         private val MARKDOWN_ENGINE = stringPreferencesKey("markdown_engine")
         private val SEARCH_HISTORY = stringPreferencesKey("search_history")
+        private val DUAL_PANE = booleanPreferencesKey("dual_pane")
         private val gson = Gson()
         private val accountListType = object : TypeToken<List<Account>>() {}.type
 
@@ -139,7 +142,8 @@ class SettingsStore(private val context: Context) {
             searchHistory = runCatching {
                 gson.fromJson<List<String>>(p[SEARCH_HISTORY] ?: "",
                     object : TypeToken<List<String>>() {}.type) ?: emptyList()
-            }.getOrDefault(emptyList())) }
+            }.getOrDefault(emptyList()),
+            dualPane = p[DUAL_PANE] ?: true) }
 
     private suspend fun edit(block: MutablePreferences.() -> Unit) { context.ds.edit { it.block() } }
 
@@ -212,6 +216,7 @@ class SettingsStore(private val context: Context) {
         set(SEARCH_HISTORY, gson.toJson(next))
     }
     suspend fun clearSearchHistory() = edit { remove(SEARCH_HISTORY) }
+    suspend fun setDualPane(v: Boolean) = edit { set(DUAL_PANE, v) }
 }
 
 object TokenCache { @Volatile var token: String? = null }

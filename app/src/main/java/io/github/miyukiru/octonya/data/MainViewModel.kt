@@ -165,6 +165,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun setMarkdownEngine(v: String) = viewModelScope.launch { store.setMarkdownEngine(v) }
     fun addSearchHistory(q: String) = viewModelScope.launch { store.addSearchHistory(q) }
     fun clearSearchHistory() = viewModelScope.launch { store.clearSearchHistory() }
+    fun setDualPane(v: Boolean) = viewModelScope.launch { store.setDualPane(v) }
     fun setMirrorCustom(v: String) = viewModelScope.launch { store.setMirrorCustom(v) }
     fun dismissAbout() = viewModelScope.launch {
         store.setAboutShown(true); _ui.update { it.copy(showAbout = false) }
@@ -565,6 +566,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _ui.update { it.copy(diffFiles = f) }
         }
     }
+
+    /** 写代码页选择目标仓库：只切 selectedRepo，不触发仓库详情页的整套加载。 */
+    fun setWritingRepo(repo: Repo) = _ui.update { it.copy(selectedRepo = repo) }
 
     // ---- App 内代码编辑器 + 云端编译闭环 ----
     /** 打开可写编辑器：读文件内容与 sha（更新已有文件必须带 sha）。 */
